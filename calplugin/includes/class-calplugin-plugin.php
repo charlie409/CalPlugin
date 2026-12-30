@@ -38,6 +38,7 @@ class CalPlugin_Plugin {
 	 */
 	public function boot() {
 		add_action( 'init', array( 'CalPlugin_Events', 'register' ) );
+		add_action( 'init', array( 'CalPlugin_Events', 'maybe_refresh_sample_images' ), 20 );
 		add_action( 'init', array( $this, 'load_textdomain' ) );
 		add_action( 'rest_api_init', array( 'CalPlugin_Frontend', 'register_routes' ) );
 

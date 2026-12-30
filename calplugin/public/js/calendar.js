@@ -523,15 +523,18 @@
 				});
 				dayNode.appendChild(el('div', { className: 'calplugin-daynum', text: String(day.getDate()) }));
 				dayEvents.slice(0, 3).forEach(function (event) {
-					var label = event.allDay ? event.title : self.formatTime(event._start) + ' ' + event.title;
+					var pillParts = [];
+					if (!event.allDay) {
+						pillParts.push(el('span', { className: 'calplugin-pill-time', text: self.formatTime(event._start) }));
+					}
+					pillParts.push(el('span', { className: 'calplugin-pill-title', text: event.title }));
 					dayNode.appendChild(el('button', {
 						type: 'button',
 						className: 'calplugin-pill',
 						style: { background: event.color || self.config.accent },
 						title: event.title,
-						text: label,
 						onClick: function () { self.open(event); },
-					}));
+					}, pillParts));
 				});
 				if (dayEvents.length > 3) {
 					dayNode.appendChild(el('button', {
@@ -577,6 +580,9 @@
 		});
 		startHour = Math.max(0, startHour);
 		endHour = Math.min(24, Math.max(startHour + 1, endHour));
+		if (endHour < 24) {
+			endHour += 1;
+		}
 		var hours = endHour - startHour;
 		var today = parseLocal((this.config.today || ymd(new Date())) + ' 12:00:00') || new Date();
 		var grid = el('div', { className: 'calplugin-week' });
@@ -642,17 +648,20 @@
 						className: 'calplugin-timed',
 						style: {
 							top: top + '%',
-							height: Math.max(height, 6) + '%',
+							height: Math.max(height, 8) + '%',
 							background: event.color || self.config.accent,
 						},
-						text: self.formatTime(event._start) + ' ' + event.title,
+						title: self.formatTime(event._start) + ' ' + event.title,
 						onClick: function () { self.open(event); },
-					}));
+					}, [
+						el('span', { className: 'calplugin-timed-time', text: self.formatTime(event._start) }),
+						el('span', { className: 'calplugin-timed-title', text: event.title }),
+					]));
 				});
 				grid.appendChild(col);
 			})(addDays(start, c));
 		}
-		return grid;
+		return el('div', { className: 'calplugin-week-scroll' }, [grid]);
 	};
 
 	Calendar.prototype.paginate = function (events) {
@@ -700,7 +709,7 @@
 			}
 			var children = [
 				self.dateBadge(event),
-				event.thumb || event.image ? el('img', { className: 'calplugin-thumb', src: event.thumb || event.image, alt: '' }) : el('div', { className: 'calplugin-thumb' }),
+				event.thumb || event.image ? el('img', { className: 'calplugin-thumb', src: event.thumb || event.image, alt: event.title }) : el('div', { className: 'calplugin-thumb', 'aria-hidden': 'true' }),
 				el('div', {}, [
 					event.type ? el('div', { className: 'calplugin-kicker', style: { color: event.color }, text: event.type.name }) : null,
 					el('span', { className: 'calplugin-rowtitle', text: event.title }),
@@ -745,7 +754,7 @@
 		page.slice.forEach(function (event) {
 			var mediaChildren = [];
 			if (event.image || event.thumb) {
-				mediaChildren.push(el('img', { src: event.image || event.thumb, alt: '' }));
+				mediaChildren.push(el('img', { src: event.image || event.thumb, alt: event.title }));
 			}
 			mediaChildren.push(el('div', { className: 'calplugin-card-date' }, [
 				el('span', { text: self.formatDay(event._start, { month: 'short' }) }),

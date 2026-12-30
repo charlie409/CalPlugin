@@ -167,7 +167,7 @@
 }
 
 .calplugin-day {
-	min-height: 112px;
+	min-height: 148px;
 	border-top: 1px solid var(--calplugin-line);
 	border-right: 1px solid var(--calplugin-line);
 	padding: 6px;
@@ -207,15 +207,26 @@
 	border-radius: 6px;
 	color: #fff;
 	text-align: left;
-	padding: 3px 6px;
-	margin: 0 0 3px;
+	padding: 4px 6px;
+	margin: 0 0 4px;
 	font: inherit;
 	font-size: 12px;
-	line-height: 1.3;
+	line-height: 1.25;
 	cursor: pointer;
-	overflow: hidden;
-	white-space: nowrap;
-	text-overflow: ellipsis;
+	overflow: visible;
+	white-space: normal;
+}
+
+.calplugin-pill-time {
+	display: block;
+	font-size: 11px;
+	opacity: 0.92;
+}
+
+.calplugin-pill-title {
+	display: block;
+	font-weight: 700;
+	overflow-wrap: anywhere;
 }
 
 .calplugin-more {
@@ -229,11 +240,17 @@
 	padding: 0;
 }
 
+.calplugin-week-scroll {
+	overflow-x: auto;
+	overflow-y: visible;
+	padding-bottom: 12px;
+}
+
 .calplugin-week {
 	display: grid;
 	grid-template-columns: 76px repeat(7, minmax(0, 1fr));
 	border-top: 1px solid var(--calplugin-line);
-	overflow-x: auto;
+	overflow: visible;
 }
 
 .calplugin-week-head,
@@ -269,6 +286,7 @@
 
 .calplugin-col {
 	height: calc(var(--calplugin-hours, 12) * 48px);
+	overflow: visible;
 	background-image: repeating-linear-gradient(
 		to bottom,
 		transparent,
@@ -286,11 +304,25 @@
 	border-radius: 8px;
 	color: #fff;
 	text-align: left;
-	padding: 4px 6px;
+	padding: 5px 6px;
 	font: inherit;
 	font-size: 12px;
+	line-height: 1.25;
 	cursor: pointer;
-	overflow: hidden;
+	overflow: visible;
+	white-space: normal;
+	min-height: 44px;
+	z-index: 1;
+}
+
+.calplugin-timed-time,
+.calplugin-timed-title {
+	display: block;
+}
+
+.calplugin-timed-title {
+	font-weight: 700;
+	overflow-wrap: anywhere;
 }
 
 .calplugin-list,
@@ -352,7 +384,8 @@
 	height: 64px;
 	object-fit: cover;
 	border-radius: 10px;
-	background: var(--calplugin-soft);
+	background: linear-gradient(135deg, #d7e6e4, #eef3f2);
+	display: block;
 }
 
 .calplugin-kicker {
@@ -411,7 +444,7 @@
 .calplugin-card-media {
 	position: relative;
 	height: 150px;
-	background: var(--calplugin-soft);
+	background: linear-gradient(135deg, #d7e6e4, #eef3f2);
 }
 
 .calplugin-card-media img {
@@ -584,6 +617,11 @@
 		height: 8px;
 		padding: 0;
 		border-radius: 999px;
+	}
+
+	.calplugin-pill-time,
+	.calplugin-pill-title {
+		display: none;
 	}
 
 	.calplugin-grid,

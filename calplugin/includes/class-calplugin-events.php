@@ -819,7 +819,7 @@ class CalPlugin_Events {
 		foreach ( $samples as $sample ) {
 			$sample['type_id'] = isset( $type_ids[ $sample['type'] ] ) ? $type_ids[ $sample['type'] ] : 0;
 			$sample['status']  = 'publish';
-			$image_id          = self::create_placeholder_image( $sample['title'], isset( $types[ $sample['type'] ] ) ? $types[ $sample['type'] ] : '#0f6e6b' );
+			$image_id          = self::attach_sample_image( $sample['title'] );
 			if ( $image_id ) {
 				$sample['image_id'] = $image_id;
 			}
@@ -827,74 +827,83 @@ class CalPlugin_Events {
 		}
 
 		update_option( 'calplugin_seeded', 1 );
+		update_option( 'calplugin_sample_art', 2 );
 	}
 
 	/**
-	 * Create a simple cover image for a sample event.
+	 * Replace old solid-color sample covers with the bundled illustrations.
+	 */
+	public static function maybe_refresh_sample_images() {
+		if ( '2' === (string) get_option( 'calplugin_sample_art' ) ) {
+			return;
+		}
+		if ( ! get_option( 'calplugin_seeded' ) ) {
+			return;
+		}
+
+		$titles = array(
+			'Morning studio class',
+			'Neighborhood meetup',
+			'Winter lights concert',
+			'Weekend poster workshop',
+			'Open studios weekend',
+			'Lunchtime talk: local history',
+			'Evening choir rehearsal',
+			'Year-end open house',
+		);
+
+		foreach ( $titles as $title ) {
+			$posts = get_posts(
+				array(
+					'post_type'      => self::POST_TYPE,
+					'post_status'    => 'any',
+					'title'          => $title,
+					'posts_per_page' => 1,
+					'fields'         => 'ids',
+				)
+			);
+			if ( ! $posts ) {
+				continue;
+			}
+			$image_id = self::attach_sample_image( $title );
+			if ( $image_id ) {
+				set_post_thumbnail( (int) $posts[0], $image_id );
+			}
+		}
+
+		update_option( 'calplugin_sample_art', 2 );
+	}
+
+	/**
+	 * Copy a bundled sample illustration into the media library.
 	 *
 	 * @param string $title Event title.
-	 * @param string $color Hex color.
 	 * @return int Attachment ID or 0.
 	 */
-	public static function create_placeholder_image( $title, $color ) {
-		if ( ! function_exists( 'imagecreatetruecolor' ) ) {
+	public static function attach_sample_image( $title ) {
+		$slug = sanitize_title( $title );
+		$src  = CALPLUGIN_DIR . 'assets/samples/' . $slug . '.png';
+		if ( ! file_exists( $src ) ) {
+			$src = CALPLUGIN_DIR . 'assets/samples/default-cover.png';
+		}
+		if ( ! file_exists( $src ) ) {
 			return 0;
 		}
-
-		$width  = 960;
-		$height = 540;
-		$image  = imagecreatetruecolor( $width, $height );
-		if ( ! $image ) {
-			return 0;
-		}
-
-		$hex = ltrim( CalPlugin_Plugin::sanitize_color( $color ), '#' );
-		$r   = hexdec( substr( $hex, 0, 2 ) );
-		$g   = hexdec( substr( $hex, 2, 2 ) );
-		$b   = hexdec( substr( $hex, 4, 2 ) );
-		$bg  = imagecolorallocate( $image, $r, $g, $b );
-		$fg  = imagecolorallocate( $image, 255, 255, 255 );
-		imagefilledrectangle( $image, 0, 0, $width, $height, $bg );
-
-		$label = strtoupper( wp_html_excerpt( $title, 22, '' ) );
-		$font  = 5;
-		$scale = 3;
-		$tw    = imagefontwidth( $font ) * strlen( $label );
-		$th    = imagefontheight( $font );
-		$stamp = imagecreatetruecolor( max( 1, $tw ), max( 1, $th ) );
-		$stamp_bg = imagecolorallocate( $stamp, $r, $g, $b );
-		imagefilledrectangle( $stamp, 0, 0, $tw, $th, $stamp_bg );
-		imagestring( $stamp, $font, 0, 0, $label, $fg );
-		$dest_w = $tw * $scale;
-		$dest_h = $th * $scale;
-		imagecopyresized(
-			$image,
-			$stamp,
-			(int) ( ( $width - $dest_w ) / 2 ),
-			(int) ( ( $height - $dest_h ) / 2 ),
-			0,
-			0,
-			$dest_w,
-			$dest_h,
-			$tw,
-			$th
-		);
-		imagedestroy( $stamp );
 
 		$upload = wp_upload_dir();
 		if ( ! empty( $upload['error'] ) ) {
-			imagedestroy( $image );
 			return 0;
 		}
 
-		$filename = 'calplugin-' . sanitize_title( $title ) . '-' . wp_generate_password( 6, false ) . '.png';
+		$filename = 'calplugin-sample-' . $slug . '.png';
 		$path     = trailingslashit( $upload['path'] ) . $filename;
-		imagepng( $image, $path );
-		imagedestroy( $image );
+		if ( ! copy( $src, $path ) ) {
+			return 0;
+		}
 
 		$filetype   = wp_check_filetype( $filename, null );
 		$attachment = array(
-			'post_mime_type' => $filetype['type'],
+			'post_mime_type' => $filetype['type'] ? $filetype['type'] : 'image/png',
 			'post_title'     => $title,
 			'post_content'   => '',
 			'post_status'    => 'inherit',
