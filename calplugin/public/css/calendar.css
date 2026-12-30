@@ -494,9 +494,9 @@
 
 .calplugin-list-item {
 	display: grid;
-	grid-template-columns: 76px minmax(0, 1fr);
-	gap: 24px;
-	align-items: start;
+	grid-template-columns: 80px minmax(0, 1fr);
+	gap: 18px;
+	align-items: stretch;
 }
 
 .calplugin-datebadge {
@@ -505,17 +505,17 @@
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	justify-content: center;
-	width: 76px;
-	min-height: 92px;
-	height: auto;
-	padding: 14px 8px 12px;
+	justify-content: flex-start;
+	width: 80px;
+	min-height: 100%;
+	height: 100%;
+	padding: 18px 8px 16px;
 	color: #6b7280;
 }
 
 .calplugin-datebadge span {
 	display: block;
-	font-size: 13px;
+	font-size: 14px;
 	line-height: 1.2;
 	text-transform: uppercase;
 	letter-spacing: 0.04em;
@@ -525,7 +525,8 @@
 }
 
 .calplugin-datebadge strong {
-	font-size: 42px;
+	margin-top: 2px;
+	font-size: 36px;
 	line-height: 1;
 	font-weight: 700;
 	color: #4b5563;
@@ -547,10 +548,10 @@
 
 .calplugin-rowcard {
 	display: grid;
-	grid-template-columns: 112px minmax(0, 1fr);
-	gap: 20px;
+	grid-template-columns: 60px minmax(0, 1fr);
+	gap: 16px;
 	align-items: start;
-	padding: 24px 26px;
+	padding: 22px 24px;
 	overflow: hidden;
 	min-height: 188px;
 	border-radius: 22px;
@@ -561,10 +562,10 @@
 }
 
 .calplugin-thumb {
-	width: 112px;
-	height: 112px;
+	width: 60px;
+	height: 60px;
 	object-fit: cover;
-	border-radius: 12px;
+	border-radius: 8px;
 	background: rgba(255, 255, 255, 0.18);
 	display: block;
 }
@@ -707,17 +708,17 @@
 	background: #fff;
 	color: #111;
 	border-radius: 14px;
-	padding: 8px 12px 7px;
+	padding: 10px 14px 8px;
 	text-align: center;
-	min-width: 74px;
+	min-width: 86px;
 	box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
 	z-index: 2;
 }
 
 .calplugin-card-date span {
 	display: block;
-	font-size: 14px;
-	line-height: 1.2;
+	font-size: 16px;
+	line-height: 1.15;
 	font-weight: 700;
 	text-transform: uppercase;
 	letter-spacing: 0.04em;
@@ -728,7 +729,7 @@
 
 .calplugin-card-date strong {
 	display: block;
-	font-size: 34px;
+	font-size: 40px;
 	line-height: 1;
 }
 
@@ -937,9 +938,9 @@
 	min-width: 72px;
 	min-height: 78px;
 	height: auto;
+	justify-content: center;
 	padding: 10px 8px 8px;
 	box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
-	justify-content: center;
 }
 
 .calplugin-slide .calplugin-datebadge strong {
@@ -1142,13 +1143,13 @@
 
 	.calplugin-list-item {
 		grid-template-columns: 68px minmax(0, 1fr);
-		gap: 16px;
+		gap: 14px;
 	}
 
 	.calplugin-datebadge {
 		width: 68px;
-		min-height: 84px;
-		height: auto;
+		min-height: 100%;
+		height: 100%;
 	}
 
 	.calplugin-carousel-track .calplugin-card {
