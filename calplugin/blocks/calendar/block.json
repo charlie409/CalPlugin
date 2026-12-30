@@ -1,0 +1,30 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/block.json",
+  "apiVersion": 3,
+  "name": "calplugin/calendar",
+  "title": "Event Calendar",
+  "category": "widgets",
+  "icon": "calendar-alt",
+  "description": "Show the CalPlugin event calendar.",
+  "keywords": ["calendar", "events"],
+  "textdomain": "calplugin",
+  "supports": {
+    "html": false,
+    "align": ["wide", "full"]
+  },
+  "attributes": {
+    "view": {
+      "type": "string",
+      "default": ""
+    },
+    "title": {
+      "type": "string",
+      "default": ""
+    },
+    "calendar": {
+      "type": "string",
+      "default": ""
+    }
+  },
+  "editorScript": "calplugin-block"
+}
