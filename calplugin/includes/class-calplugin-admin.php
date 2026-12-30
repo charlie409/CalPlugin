@@ -26,6 +26,9 @@ class CalPlugin_Admin {
 		add_action( 'admin_post_calplugin_delete_type', array( __CLASS__, 'handle_delete_type' ) );
 		add_action( 'admin_post_calplugin_save_settings', array( __CLASS__, 'handle_save_settings' ) );
 		add_action( 'admin_post_calplugin_import', array( __CLASS__, 'handle_import' ) );
+		add_action( 'admin_post_calplugin_create_calendar', array( __CLASS__, 'handle_create_calendar' ) );
+		add_action( 'admin_post_calplugin_rename_calendar', array( __CLASS__, 'handle_rename_calendar' ) );
+		add_action( 'admin_post_calplugin_delete_calendar', array( __CLASS__, 'handle_delete_calendar' ) );
 		add_action( 'admin_post_calplugin_save_venue', array( __CLASS__, 'handle_save_venue' ) );
 		add_action( 'admin_post_calplugin_delete_venue', array( __CLASS__, 'handle_delete_venue' ) );
 		add_action( 'admin_post_calplugin_save_host', array( __CLASS__, 'handle_save_host' ) );
@@ -47,6 +50,7 @@ class CalPlugin_Admin {
 			26
 		);
 		add_submenu_page( 'calplugin', __( 'Events', 'calplugin' ), __( 'Events', 'calplugin' ), 'edit_posts', 'calplugin', array( __CLASS__, 'render_events' ) );
+		add_submenu_page( 'calplugin', __( 'Calendars', 'calplugin' ), __( 'Calendars', 'calplugin' ), 'manage_options', 'calplugin-calendars', array( __CLASS__, 'render_calendars' ) );
 		add_submenu_page( 'calplugin', __( 'Add event', 'calplugin' ), __( 'Add event', 'calplugin' ), 'edit_posts', 'calplugin-event', array( __CLASS__, 'render_event_editor' ) );
 		add_submenu_page( 'calplugin', __( 'Event types', 'calplugin' ), __( 'Event types', 'calplugin' ), 'edit_posts', 'calplugin-types', array( __CLASS__, 'render_types' ) );
 		add_submenu_page( 'calplugin', __( 'Venues', 'calplugin' ), __( 'Venues', 'calplugin' ), 'edit_posts', 'calplugin-venues', array( __CLASS__, 'render_venues' ) );
@@ -98,16 +102,19 @@ class CalPlugin_Admin {
 			wp_die( esc_html__( 'You cannot manage events.', 'calplugin' ) );
 		}
 
-		$tab    = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'upcoming'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$search = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$status = ( 'hidden' === $tab ) ? 'draft' : array( 'publish', 'draft' );
-		$events = CalPlugin_Events::query_events(
+		$tab      = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'upcoming'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$search   = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$calendar = isset( $_GET['calendar'] ) ? sanitize_text_field( wp_unslash( $_GET['calendar'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$status   = ( 'hidden' === $tab ) ? 'draft' : array( 'publish', 'draft' );
+		$events   = CalPlugin_Events::query_events(
 			array(
-				'status' => $status,
-				'search' => $search,
-				'order'  => ( 'past' === $tab ) ? 'DESC' : 'ASC',
+				'status'   => $status,
+				'search'   => $search,
+				'order'    => ( 'past' === $tab ) ? 'DESC' : 'ASC',
+				'calendar' => $calendar,
 			)
 		);
+		$calendars = CalPlugin_Calendars::all();
 
 		$now = current_time( 'timestamp' );
 		$filtered = array();
@@ -135,7 +142,7 @@ class CalPlugin_Admin {
 		?>
 		<div class="wrap calplugin-admin">
 			<h1 class="wp-heading-inline"><?php esc_html_e( 'Events', 'calplugin' ); ?></h1>
-			<a href="<?php echo esc_url( admin_url( 'admin.php?page=calplugin-event' ) ); ?>" class="page-title-action"><?php esc_html_e( 'Add event', 'calplugin' ); ?></a>
+			<a href="<?php echo esc_url( admin_url( 'admin.php?page=calplugin-event' . ( $calendar ? '&calendar=' . rawurlencode( $calendar ) : '' ) ) ); ?>" class="page-title-action"><?php esc_html_e( 'Add event', 'calplugin' ); ?></a>
 			<hr class="wp-header-end" />
 			<?php self::notice( $notice ); ?>
 			<nav class="nav-tab-wrapper">
@@ -147,7 +154,7 @@ class CalPlugin_Admin {
 					'all'      => __( 'All', 'calplugin' ),
 				);
 				foreach ( $tabs as $key => $label ) {
-					$url = admin_url( 'admin.php?page=calplugin&tab=' . $key );
+					$url = admin_url( 'admin.php?page=calplugin&tab=' . $key . ( $calendar ? '&calendar=' . rawurlencode( $calendar ) : '' ) );
 					printf(
 						'<a href="%s" class="nav-tab %s">%s</a>',
 						esc_url( $url ),
@@ -160,6 +167,15 @@ class CalPlugin_Admin {
 			<form method="get" class="calplugin-search">
 				<input type="hidden" name="page" value="calplugin" />
 				<input type="hidden" name="tab" value="<?php echo esc_attr( $tab ); ?>" />
+				<p class="calplugin-calendar-switch">
+					<label for="calplugin-calendar-filter"><?php esc_html_e( 'Calendar', 'calplugin' ); ?></label>
+					<select id="calplugin-calendar-filter" name="calendar" onchange="this.form.submit()">
+						<option value=""><?php esc_html_e( 'All calendars', 'calplugin' ); ?></option>
+						<?php foreach ( $calendars as $item ) : ?>
+							<option value="<?php echo esc_attr( (string) $item['id'] ); ?>" <?php selected( (string) $calendar, (string) $item['id'] ); ?>><?php echo esc_html( $item['name'] ); ?></option>
+						<?php endforeach; ?>
+					</select>
+				</p>
 				<p class="search-box">
 					<label class="screen-reader-text" for="calplugin-event-search"><?php esc_html_e( 'Search events', 'calplugin' ); ?></label>
 					<input type="search" id="calplugin-event-search" name="s" value="<?php echo esc_attr( $search ); ?>" />
@@ -170,6 +186,7 @@ class CalPlugin_Admin {
 				<thead>
 					<tr>
 						<th><?php esc_html_e( 'Event', 'calplugin' ); ?></th>
+						<th><?php esc_html_e( 'Calendar', 'calplugin' ); ?></th>
 						<th><?php esc_html_e( 'When', 'calplugin' ); ?></th>
 						<th><?php esc_html_e( 'Location', 'calplugin' ); ?></th>
 						<th><?php esc_html_e( 'Type', 'calplugin' ); ?></th>
@@ -179,7 +196,7 @@ class CalPlugin_Admin {
 				</thead>
 				<tbody>
 				<?php if ( ! $filtered ) : ?>
-					<tr><td colspan="6"><?php esc_html_e( 'No events in this list.', 'calplugin' ); ?></td></tr>
+					<tr><td colspan="7"><?php esc_html_e( 'No events in this list.', 'calplugin' ); ?></td></tr>
 				<?php endif; ?>
 				<?php foreach ( $filtered as $event ) : ?>
 					<tr>
@@ -187,6 +204,7 @@ class CalPlugin_Admin {
 							<span class="calplugin-swatch" style="background:<?php echo esc_attr( $event['color'] ); ?>"></span>
 							<strong><a href="<?php echo esc_url( admin_url( 'admin.php?page=calplugin-event&event_id=' . $event['id'] ) ); ?>"><?php echo esc_html( $event['title'] ); ?></a></strong>
 						</td>
+						<td><?php echo esc_html( isset( $calendars[ $event['calendar_id'] ]['name'] ) ? $calendars[ $event['calendar_id'] ]['name'] : $event['calendar_id'] ); ?></td>
 						<td><?php echo esc_html( self::format_when( $event ) ); ?></td>
 						<td><?php echo esc_html( $event['location'] ? $event['location'] : '—' ); ?></td>
 						<td><?php echo esc_html( $event['type'] ? $event['type']['name'] : '—' ); ?></td>
@@ -248,8 +266,10 @@ class CalPlugin_Admin {
 			'type'         => null,
 			'image_id'     => 0,
 			'image'        => '',
+			'calendar_id'  => isset( $_GET['calendar'] ) ? CalPlugin_Calendars::resolve( sanitize_text_field( wp_unslash( $_GET['calendar'] ) ) ) : CalPlugin_Calendars::default_id(), // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		);
-		$event    = $event ? array_merge( $defaults, $event ) : $defaults;
+		$event     = $event ? array_merge( $defaults, $event ) : $defaults;
+		$calendars = CalPlugin_Calendars::all();
 		$types    = CalPlugin_Events::get_types();
 		$notice   = isset( $_GET['calplugin_notice'] ) ? sanitize_key( wp_unslash( $_GET['calplugin_notice'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$error    = isset( $_GET['calplugin_error'] ) ? sanitize_text_field( wp_unslash( $_GET['calplugin_error'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -324,6 +344,14 @@ class CalPlugin_Admin {
 						</div>
 					</div>
 					<div class="calplugin-side">
+						<label>
+							<span><?php esc_html_e( 'Calendar', 'calplugin' ); ?></span>
+							<select name="calendar_id">
+								<?php foreach ( $calendars as $item ) : ?>
+									<option value="<?php echo esc_attr( (string) $item['id'] ); ?>" <?php selected( (string) $event['calendar_id'], (string) $item['id'] ); ?>><?php echo esc_html( $item['name'] ); ?></option>
+								<?php endforeach; ?>
+							</select>
+						</label>
 						<label>
 							<span><?php esc_html_e( 'Venue', 'calplugin' ); ?></span>
 							<input type="text" name="location" list="calplugin-venue-list" value="<?php echo esc_attr( $event['location'] ); ?>" />
@@ -486,14 +514,28 @@ class CalPlugin_Admin {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_die( esc_html__( 'You cannot change calendar settings.', 'calplugin' ) );
 		}
-		$settings = CalPlugin_Plugin::settings();
-		$notice   = isset( $_GET['calplugin_notice'] ) ? sanitize_key( wp_unslash( $_GET['calplugin_notice'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$calendar_id = isset( $_GET['calendar'] ) ? CalPlugin_Calendars::resolve( sanitize_text_field( wp_unslash( $_GET['calendar'] ) ) ) : CalPlugin_Calendars::default_id(); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$settings    = CalPlugin_Plugin::settings( $calendar_id );
+		$calendars   = CalPlugin_Calendars::all();
+		$notice      = isset( $_GET['calplugin_notice'] ) ? sanitize_key( wp_unslash( $_GET['calplugin_notice'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		?>
 		<div class="wrap calplugin-admin">
 			<h1><?php esc_html_e( 'Calendar settings', 'calplugin' ); ?></h1>
 			<?php self::notice( $notice ); ?>
+			<p class="calplugin-calendar-switch">
+				<?php esc_html_e( 'Editing', 'calplugin' ); ?>
+				<?php foreach ( $calendars as $item ) : ?>
+					<a href="<?php echo esc_url( admin_url( 'admin.php?page=calplugin-settings&calendar=' . rawurlencode( (string) $item['id'] ) ) ); ?>" class="button <?php echo (string) $item['id'] === (string) $calendar_id ? 'button-primary' : ''; ?>"><?php echo esc_html( $item['name'] ); ?></a>
+				<?php endforeach; ?>
+			</p>
+			<p><?php esc_html_e( 'Paste this shortcode on a page to publish this calendar.', 'calplugin' ); ?></p>
+			<p class="calplugin-shortcode">
+				<input type="text" readonly id="calplugin-settings-shortcode" value="<?php echo esc_attr( CalPlugin_Calendars::shortcode( $calendar_id ) ); ?>" />
+				<button type="button" class="button" data-calplugin-copy="calplugin-settings-shortcode" data-copied="<?php esc_attr_e( 'Copied', 'calplugin' ); ?>"><?php esc_html_e( 'Copy shortcode', 'calplugin' ); ?></button>
+			</p>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="calplugin-form calplugin-settings">
 				<input type="hidden" name="action" value="calplugin_save_settings" />
+				<input type="hidden" name="calendar_id" value="<?php echo esc_attr( (string) $calendar_id ); ?>" />
 				<?php wp_nonce_field( 'calplugin_save_settings' ); ?>
 				<table class="form-table" role="presentation">
 					<tr>
@@ -502,6 +544,7 @@ class CalPlugin_Admin {
 							<input class="regular-text" type="text" id="widget_title" name="widget_title" value="<?php echo esc_attr( $settings['widget_title'] ); ?>" />
 							<label><input type="checkbox" name="show_title" value="1" <?php checked( ! empty( $settings['show_title'] ) ); ?> /> <?php esc_html_e( 'Show the title', 'calplugin' ); ?></label>
 							<p><input class="large-text" type="text" name="widget_caption" value="<?php echo esc_attr( $settings['widget_caption'] ); ?>" placeholder="<?php esc_attr_e( 'Caption', 'calplugin' ); ?>" /></p>
+							<label><input type="checkbox" name="show_caption" value="1" <?php checked( ! empty( $settings['show_caption'] ) ); ?> /> <?php esc_html_e( 'Show the caption', 'calplugin' ); ?></label>
 						</td>
 					</tr>
 					<tr>
@@ -570,6 +613,11 @@ class CalPlugin_Admin {
 							<label><input type="checkbox" name="show_view_switcher" value="1" <?php checked( ! empty( $settings['show_view_switcher'] ) ); ?> /> <?php esc_html_e( 'View switcher', 'calplugin' ); ?></label><br />
 							<label><input type="checkbox" name="show_search" value="1" <?php checked( ! empty( $settings['show_search'] ) ); ?> /> <?php esc_html_e( 'Search', 'calplugin' ); ?></label><br />
 							<label><input type="checkbox" name="show_filters" value="1" <?php checked( ! empty( $settings['show_filters'] ) ); ?> /> <?php esc_html_e( 'Filters', 'calplugin' ); ?></label><br />
+							<label><input type="checkbox" name="show_nav" value="1" <?php checked( ! empty( $settings['show_nav'] ) ); ?> /> <?php esc_html_e( 'Date navigation', 'calplugin' ); ?></label><br />
+							<label><input type="checkbox" name="show_period" value="1" <?php checked( ! empty( $settings['show_period'] ) ); ?> /> <?php esc_html_e( 'Period heading', 'calplugin' ); ?></label><br />
+							<label><input type="checkbox" name="show_weekdays" value="1" <?php checked( ! empty( $settings['show_weekdays'] ) ); ?> /> <?php esc_html_e( 'Month weekday labels', 'calplugin' ); ?></label><br />
+							<label><input type="checkbox" name="show_pager" value="1" <?php checked( ! empty( $settings['show_pager'] ) ); ?> /> <?php esc_html_e( 'Pagination', 'calplugin' ); ?></label><br />
+							<label><input type="checkbox" name="show_group_headings" value="1" <?php checked( ! empty( $settings['show_group_headings'] ) ); ?> /> <?php esc_html_e( 'Group headings', 'calplugin' ); ?></label><br />
 							<label><input type="checkbox" name="filter_type" value="1" <?php checked( ! empty( $settings['filter_type'] ) ); ?> /> <?php esc_html_e( 'Event type filter', 'calplugin' ); ?></label><br />
 							<label><input type="checkbox" name="filter_date" value="1" <?php checked( ! empty( $settings['filter_date'] ) ); ?> /> <?php esc_html_e( 'Date filter', 'calplugin' ); ?></label><br />
 							<label><input type="checkbox" name="filter_venue" value="1" <?php checked( ! empty( $settings['filter_venue'] ) ); ?> /> <?php esc_html_e( 'Venue filter', 'calplugin' ); ?></label><br />
@@ -761,9 +809,17 @@ class CalPlugin_Admin {
 		?>
 		<div class="wrap calplugin-admin">
 			<h1><?php esc_html_e( 'Embed the calendar', 'calplugin' ); ?></h1>
-			<p><?php esc_html_e( 'Add the Event Calendar block to a page, or paste one of these shortcodes into a page, post, or shortcode block.', 'calplugin' ); ?></p>
+			<p><?php esc_html_e( 'Add the Event Calendar block to a page and choose the calendar, or paste a shortcode into a page, post, or shortcode block. Each calendar has its own shortcode.', 'calplugin' ); ?></p>
+			<?php foreach ( CalPlugin_Calendars::all() as $item ) : ?>
+				<h2><?php echo esc_html( $item['name'] ); ?></h2>
+				<p class="calplugin-shortcode">
+					<input type="text" readonly id="calplugin-embed-<?php echo esc_attr( (string) $item['id'] ); ?>" value="<?php echo esc_attr( CalPlugin_Calendars::shortcode( $item['id'] ) ); ?>" />
+					<button type="button" class="button" data-calplugin-copy="calplugin-embed-<?php echo esc_attr( (string) $item['id'] ); ?>" data-copied="<?php esc_attr_e( 'Copied', 'calplugin' ); ?>"><?php esc_html_e( 'Copy shortcode', 'calplugin' ); ?></button>
+				</p>
+			<?php endforeach; ?>
+			<p><?php esc_html_e( 'A view or title can be added to any of those shortcodes.', 'calplugin' ); ?></p>
 			<ul class="calplugin-embed-list">
-				<li><code>[calplugin]</code> — <?php esc_html_e( 'Uses the default view from Settings.', 'calplugin' ); ?></li>
+				<li><code>[calplugin]</code> — <?php esc_html_e( 'Shows the default calendar.', 'calplugin' ); ?></li>
 				<li><code>[calplugin view="month"]</code></li>
 				<li><code>[calplugin view="week"]</code></li>
 				<li><code>[calplugin view="list"]</code></li>
@@ -934,10 +990,18 @@ class CalPlugin_Admin {
 			<?php if ( $error ) : ?>
 				<div class="notice notice-error"><p><?php echo esc_html( $error ); ?></p></div>
 			<?php endif; ?>
-			<p><?php esc_html_e( 'Add events from a CSV file, an ICS file, or a public Google Calendar or ICS URL. A replacing import removes the events already stored here.', 'calplugin' ); ?></p>
+			<p><?php esc_html_e( 'Add events from a CSV file, an ICS file, or a public Google Calendar or ICS URL. A replacing import removes the events already stored on the chosen calendar.', 'calplugin' ); ?></p>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" enctype="multipart/form-data" class="calplugin-form">
 				<input type="hidden" name="action" value="calplugin_import" />
 				<?php wp_nonce_field( 'calplugin_import' ); ?>
+				<p>
+					<label><?php esc_html_e( 'Calendar', 'calplugin' ); ?><br />
+					<select name="calendar_id">
+						<?php foreach ( CalPlugin_Calendars::all() as $item ) : ?>
+							<option value="<?php echo esc_attr( (string) $item['id'] ); ?>"><?php echo esc_html( $item['name'] ); ?></option>
+						<?php endforeach; ?>
+					</select></label>
+				</p>
 				<p>
 					<label><?php esc_html_e( 'CSV file', 'calplugin' ); ?><br />
 					<input type="file" name="csv_file" accept=".csv,text/csv" /></label>
@@ -966,15 +1030,16 @@ class CalPlugin_Admin {
 			wp_die( esc_html__( 'You cannot import events.', 'calplugin' ) );
 		}
 		check_admin_referer( 'calplugin_import' );
-		$replace = ! empty( $_POST['replace'] );
-		$result  = new WP_Error( 'calplugin_import', __( 'Choose a CSV file, an ICS file, or a calendar URL.', 'calplugin' ) );
+		$replace     = ! empty( $_POST['replace'] );
+		$calendar_id = isset( $_POST['calendar_id'] ) ? CalPlugin_Calendars::resolve( sanitize_text_field( wp_unslash( $_POST['calendar_id'] ) ) ) : CalPlugin_Calendars::default_id();
+		$result      = new WP_Error( 'calplugin_import', __( 'Choose a CSV file, an ICS file, or a calendar URL.', 'calplugin' ) );
 
 		if ( ! empty( $_FILES['csv_file']['tmp_name'] ) && is_uploaded_file( $_FILES['csv_file']['tmp_name'] ) ) {
-			$result = CalPlugin_Import::import_csv( (string) file_get_contents( $_FILES['csv_file']['tmp_name'] ), $replace ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+			$result = CalPlugin_Import::import_csv( (string) file_get_contents( $_FILES['csv_file']['tmp_name'] ), $replace, $calendar_id ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
 		} elseif ( ! empty( $_FILES['ics_file']['tmp_name'] ) && is_uploaded_file( $_FILES['ics_file']['tmp_name'] ) ) {
-			$result = CalPlugin_Import::import_ics( (string) file_get_contents( $_FILES['ics_file']['tmp_name'] ), $replace ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+			$result = CalPlugin_Import::import_ics( (string) file_get_contents( $_FILES['ics_file']['tmp_name'] ), $replace, $calendar_id ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
 		} elseif ( ! empty( $_POST['calendar_url'] ) ) {
-			$result = CalPlugin_Import::import_url( sanitize_text_field( wp_unslash( $_POST['calendar_url'] ) ), $replace );
+			$result = CalPlugin_Import::import_url( sanitize_text_field( wp_unslash( $_POST['calendar_url'] ) ), $replace, $calendar_id );
 		}
 
 		if ( is_wp_error( $result ) ) {
@@ -1090,13 +1155,136 @@ class CalPlugin_Admin {
 			'enable_share'       => empty( $_POST['enable_share'] ) ? 0 : 1,
 			'visitor_local_time' => empty( $_POST['visitor_local_time'] ) ? 0 : 1,
 			'show_title'         => empty( $_POST['show_title'] ) ? 0 : 1,
+			'show_caption'       => empty( $_POST['show_caption'] ) ? 0 : 1,
+			'show_nav'           => empty( $_POST['show_nav'] ) ? 0 : 1,
+			'show_period'        => empty( $_POST['show_period'] ) ? 0 : 1,
+			'show_weekdays'      => empty( $_POST['show_weekdays'] ) ? 0 : 1,
+			'show_pager'         => empty( $_POST['show_pager'] ) ? 0 : 1,
+			'show_group_headings'=> empty( $_POST['show_group_headings'] ) ? 0 : 1,
 			'calendar_language'  => ( isset( $_POST['calendar_language'] ) && array_key_exists( sanitize_text_field( wp_unslash( $_POST['calendar_language'] ) ), CalPlugin_Strings::languages() ) ) ? sanitize_text_field( wp_unslash( $_POST['calendar_language'] ) ) : '',
 			'analytics_id'       => isset( $_POST['analytics_id'] ) ? preg_replace( '/[^A-Za-z0-9\-]/', '', sanitize_text_field( wp_unslash( $_POST['analytics_id'] ) ) ) : '',
 			'text_overrides'     => self::sanitize_text_overrides(),
 		);
 
-		update_option( 'calplugin_settings', $settings );
-		wp_safe_redirect( admin_url( 'admin.php?page=calplugin-settings&calplugin_notice=saved' ) );
+		$calendar_id = isset( $_POST['calendar_id'] ) ? CalPlugin_Calendars::resolve( sanitize_text_field( wp_unslash( $_POST['calendar_id'] ) ) ) : CalPlugin_Calendars::default_id();
+		CalPlugin_Calendars::save_settings( $calendar_id, $settings );
+		wp_safe_redirect( admin_url( 'admin.php?page=calplugin-settings&calendar=' . rawurlencode( $calendar_id ) . '&calplugin_notice=saved' ) );
+		exit;
+	}
+
+	/**
+	 * Calendars screen: create a calendar and copy its shortcode.
+	 */
+	public static function render_calendars() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You cannot manage calendars.', 'calplugin' ) );
+		}
+		$calendars = CalPlugin_Calendars::all();
+		$default   = CalPlugin_Calendars::default_id();
+		$notice    = isset( $_GET['calplugin_notice'] ) ? sanitize_key( wp_unslash( $_GET['calplugin_notice'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		?>
+		<div class="wrap calplugin-admin">
+			<h1><?php esc_html_e( 'Calendars', 'calplugin' ); ?></h1>
+			<?php self::notice( $notice ); ?>
+			<p><?php esc_html_e( 'Each calendar has its own events, display settings, and shortcode. Copy the shortcode onto a page, or add the Event Calendar block and choose the calendar.', 'calplugin' ); ?></p>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="calplugin-form">
+				<input type="hidden" name="action" value="calplugin_create_calendar" />
+				<?php wp_nonce_field( 'calplugin_create_calendar' ); ?>
+				<p>
+					<label>
+						<span><?php esc_html_e( 'New calendar name', 'calplugin' ); ?></span>
+						<input type="text" name="name" required />
+					</label>
+				</p>
+				<?php submit_button( __( 'Create calendar', 'calplugin' ) ); ?>
+			</form>
+			<table class="widefat striped calplugin-table">
+				<thead>
+					<tr>
+						<th><?php esc_html_e( 'Calendar', 'calplugin' ); ?></th>
+						<th><?php esc_html_e( 'Shortcode', 'calplugin' ); ?></th>
+						<th><?php esc_html_e( 'Actions', 'calplugin' ); ?></th>
+					</tr>
+				</thead>
+				<tbody>
+				<?php foreach ( $calendars as $item ) : ?>
+					<tr>
+						<td>
+							<strong><?php echo esc_html( $item['name'] ); ?></strong>
+							<?php if ( (string) $item['id'] === (string) $default ) : ?>
+								— <?php esc_html_e( 'Default', 'calplugin' ); ?>
+							<?php endif; ?>
+							<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+								<input type="hidden" name="action" value="calplugin_rename_calendar" />
+								<input type="hidden" name="calendar_id" value="<?php echo esc_attr( (string) $item['id'] ); ?>" />
+								<?php wp_nonce_field( 'calplugin_rename_calendar_' . $item['id'] ); ?>
+								<input type="text" name="name" value="<?php echo esc_attr( $item['name'] ); ?>" />
+								<?php submit_button( __( 'Rename', 'calplugin' ), 'secondary', 'submit', false ); ?>
+							</form>
+						</td>
+						<td>
+							<p class="calplugin-shortcode">
+								<input type="text" readonly id="calplugin-calendar-shortcode-<?php echo esc_attr( (string) $item['id'] ); ?>" value="<?php echo esc_attr( CalPlugin_Calendars::shortcode( $item['id'] ) ); ?>" />
+								<button type="button" class="button" data-calplugin-copy="calplugin-calendar-shortcode-<?php echo esc_attr( (string) $item['id'] ); ?>" data-copied="<?php esc_attr_e( 'Copied', 'calplugin' ); ?>"><?php esc_html_e( 'Copy', 'calplugin' ); ?></button>
+							</p>
+						</td>
+						<td>
+							<a href="<?php echo esc_url( admin_url( 'admin.php?page=calplugin&calendar=' . rawurlencode( (string) $item['id'] ) ) ); ?>"><?php esc_html_e( 'Events', 'calplugin' ); ?></a>
+							|
+							<a href="<?php echo esc_url( admin_url( 'admin.php?page=calplugin-settings&calendar=' . rawurlencode( (string) $item['id'] ) ) ); ?>"><?php esc_html_e( 'Settings', 'calplugin' ); ?></a>
+							<?php if ( (string) $item['id'] !== (string) $default ) : ?>
+								|
+								<a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=calplugin_delete_calendar&calendar_id=' . rawurlencode( (string) $item['id'] ) ), 'calplugin_delete_calendar_' . $item['id'] ) ); ?>" onclick="return confirm('<?php echo esc_js( __( 'Delete this calendar? Its events will move to the default calendar.', 'calplugin' ) ); ?>');"><?php esc_html_e( 'Delete', 'calplugin' ); ?></a>
+							<?php endif; ?>
+						</td>
+					</tr>
+				<?php endforeach; ?>
+				</tbody>
+			</table>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Create a calendar.
+	 */
+	public static function handle_create_calendar() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You cannot manage calendars.', 'calplugin' ) );
+		}
+		check_admin_referer( 'calplugin_create_calendar' );
+		$name = isset( $_POST['name'] ) ? sanitize_text_field( wp_unslash( $_POST['name'] ) ) : '';
+		$id   = CalPlugin_Calendars::create( $name );
+		wp_safe_redirect( admin_url( 'admin.php?page=calplugin-calendars&calplugin_notice=created&calendar=' . rawurlencode( $id ) ) );
+		exit;
+	}
+
+	/**
+	 * Rename a calendar.
+	 */
+	public static function handle_rename_calendar() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You cannot manage calendars.', 'calplugin' ) );
+		}
+		$id = isset( $_POST['calendar_id'] ) ? sanitize_text_field( wp_unslash( $_POST['calendar_id'] ) ) : '';
+		check_admin_referer( 'calplugin_rename_calendar_' . $id );
+		$name = isset( $_POST['name'] ) ? sanitize_text_field( wp_unslash( $_POST['name'] ) ) : '';
+		CalPlugin_Calendars::rename( $id, $name );
+		wp_safe_redirect( admin_url( 'admin.php?page=calplugin-calendars&calplugin_notice=updated' ) );
+		exit;
+	}
+
+	/**
+	 * Delete a calendar.
+	 */
+	public static function handle_delete_calendar() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You cannot manage calendars.', 'calplugin' ) );
+		}
+		$id = isset( $_GET['calendar_id'] ) ? sanitize_text_field( wp_unslash( $_GET['calendar_id'] ) ) : '';
+		check_admin_referer( 'calplugin_delete_calendar_' . $id );
+		CalPlugin_Calendars::delete( $id );
+		wp_safe_redirect( admin_url( 'admin.php?page=calplugin-calendars&calplugin_notice=deleted' ) );
 		exit;
 	}
 
@@ -1281,6 +1469,7 @@ class CalPlugin_Admin {
 	private static function notice( $notice ) {
 		$messages = array(
 			'saved'      => __( 'Saved.', 'calplugin' ),
+			'created'    => __( 'Calendar created. Copy its shortcode onto a page, or choose it in the Event Calendar block.', 'calplugin' ),
 			'deleted'    => __( 'Deleted.', 'calplugin' ),
 			'hidden'     => __( 'Event hidden.', 'calplugin' ),
 			'shown'      => __( 'Event is visible again.', 'calplugin' ),

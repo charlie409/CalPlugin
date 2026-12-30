@@ -40,4 +40,32 @@
 		$( '#calplugin-image-id' ).val( '' );
 		$( '#calplugin-image-preview' ).empty();
 	} );
+
+	$( document ).on( 'click', '[data-calplugin-copy]', function ( event ) {
+		event.preventDefault();
+		var button = this;
+		var input = document.getElementById( button.getAttribute( 'data-calplugin-copy' ) );
+		if ( ! input ) {
+			return;
+		}
+		input.focus();
+		input.select();
+		var copied = function () {
+			var original = button.getAttribute( 'data-label' ) || button.textContent;
+			button.setAttribute( 'data-label', original );
+			button.textContent = button.getAttribute( 'data-copied' ) || 'Copied';
+			window.setTimeout( function () {
+				button.textContent = original;
+			}, 1500 );
+		};
+		if ( navigator.clipboard && navigator.clipboard.writeText ) {
+			navigator.clipboard.writeText( input.value ).then( copied ).catch( function () {
+				document.execCommand( 'copy' );
+				copied();
+			} );
+		} else {
+			document.execCommand( 'copy' );
+			copied();
+		}
+	} );
 } )( jQuery );

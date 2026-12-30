@@ -21,7 +21,7 @@ class CalPlugin_Import {
 	 * @param bool   $replace Replace existing events.
 	 * @return int|WP_Error Number imported.
 	 */
-	public static function import_csv( $csv, $replace = false ) {
+	public static function import_csv( $csv, $replace = false, $calendar_id = '' ) {
 		$csv = (string) $csv;
 		if ( '' === trim( $csv ) ) {
 			return new WP_Error( 'calplugin_csv', __( 'The CSV file is empty.', 'calplugin' ) );
@@ -44,8 +44,9 @@ class CalPlugin_Import {
 			$map[ self::normalize_header( $label ) ] = $index;
 		}
 
+		$calendar_id = CalPlugin_Calendars::resolve( $calendar_id );
 		if ( $replace ) {
-			self::delete_all_events();
+			self::delete_all_events( $calendar_id );
 		}
 
 		$count = 0;
@@ -57,6 +58,7 @@ class CalPlugin_Import {
 			if ( is_wp_error( $input ) ) {
 				continue;
 			}
+			$input['calendar_id'] = $calendar_id;
 			$saved = CalPlugin_Events::save_event( $input, 0 );
 			if ( ! is_wp_error( $saved ) ) {
 				$count++;
@@ -80,16 +82,18 @@ class CalPlugin_Import {
 	 * @param bool   $replace Replace existing events.
 	 * @return int|WP_Error
 	 */
-	public static function import_ics( $ics, $replace = false ) {
+	public static function import_ics( $ics, $replace = false, $calendar_id = '' ) {
 		$events = self::parse_ics( $ics );
 		if ( is_wp_error( $events ) ) {
 			return $events;
 		}
+		$calendar_id = CalPlugin_Calendars::resolve( $calendar_id );
 		if ( $replace ) {
-			self::delete_all_events();
+			self::delete_all_events( $calendar_id );
 		}
 		$count = 0;
 		foreach ( $events as $input ) {
+			$input['calendar_id'] = $calendar_id;
 			$saved = CalPlugin_Events::save_event( $input, 0 );
 			if ( ! is_wp_error( $saved ) ) {
 				$count++;
@@ -111,7 +115,7 @@ class CalPlugin_Import {
 	 * @param bool   $replace Replace existing events.
 	 * @return int|WP_Error
 	 */
-	public static function import_url( $url, $replace = false ) {
+	public static function import_url( $url, $replace = false, $calendar_id = '' ) {
 		$url = self::normalize_calendar_url( $url );
 		if ( is_wp_error( $url ) ) {
 			return $url;
@@ -134,7 +138,7 @@ class CalPlugin_Import {
 		if ( $code < 200 || $code >= 300 || '' === trim( $body ) ) {
 			return new WP_Error( 'calplugin_url', __( 'That calendar URL could not be downloaded.', 'calplugin' ) );
 		}
-		return self::import_ics( $body, $replace );
+		return self::import_ics( $body, $replace, $calendar_id );
 	}
 
 	/**
@@ -234,7 +238,7 @@ class CalPlugin_Import {
 	/**
 	 * Delete stored events before a replacing import.
 	 */
-	public static function delete_all_events() {
+	public static function delete_all_events( $calendar_id = '' ) {
 		$ids = get_posts(
 			array(
 				'post_type'      => CalPlugin_Events::POST_TYPE,
@@ -243,7 +247,18 @@ class CalPlugin_Import {
 				'fields'         => 'ids',
 			)
 		);
+		$calendar_id = '' !== (string) $calendar_id ? CalPlugin_Calendars::resolve( $calendar_id ) : '';
+		$default     = CalPlugin_Calendars::default_id();
 		foreach ( $ids as $id ) {
+			if ( '' !== $calendar_id ) {
+				$assigned = (string) get_post_meta( $id, '_calplugin_calendar', true );
+				if ( '' === $assigned ) {
+					$assigned = $default;
+				}
+				if ( $assigned !== $calendar_id ) {
+					continue;
+				}
+			}
 			wp_delete_post( (int) $id, true );
 		}
 	}

@@ -37,6 +37,9 @@ if ( ! is_wp_error( $calplugin_terms ) ) {
 }
 
 delete_option( 'calplugin_settings' );
+delete_option( 'calplugin_calendars' );
+delete_option( 'calplugin_default_calendar' );
+delete_option( 'calplugin_next_calendar' );
 delete_option( 'calplugin_seeded' );
 delete_option( 'calplugin_version' );
 delete_option( 'calplugin_public_defaults' );

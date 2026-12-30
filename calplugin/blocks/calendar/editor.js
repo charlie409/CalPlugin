@@ -7,6 +7,13 @@
 	var TextControl = components.TextControl;
 	var ServerSideRender = serverSideRender;
 
+	var calendars = ( window.calpluginBlock && window.calpluginBlock.calendars ) || [];
+	var calendarOptions = [{ label: __( 'Default calendar', 'calplugin' ), value: '' }].concat(
+		calendars.map(function ( calendar ) {
+			return { label: calendar.name + ' (id ' + calendar.id + ')', value: String( calendar.id ) };
+		})
+	);
+
 	blocks.registerBlockType( 'calplugin/calendar', {
 		edit: function ( props ) {
 			var attributes = props.attributes;
@@ -19,6 +26,14 @@
 					el(
 						PanelBody,
 						{ title: __( 'Calendar', 'calplugin' ), initialOpen: true },
+						el( SelectControl, {
+							label: __( 'Calendar', 'calplugin' ),
+							value: attributes.calendar || '',
+							options: calendarOptions,
+							onChange: function ( value ) {
+								props.setAttributes( { calendar: value } );
+							},
+						} ),
 						el( SelectControl, {
 							label: __( 'View', 'calplugin' ),
 							value: attributes.view,

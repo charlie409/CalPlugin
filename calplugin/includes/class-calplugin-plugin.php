@@ -44,6 +44,7 @@ class CalPlugin_Plugin {
 		add_action( 'init', array( 'CalPlugin_Events', 'maybe_seed_more_samples' ), 23 );
 		add_action( 'init', array( 'CalPlugin_Events', 'maybe_seed_venue_host_lists' ), 24 );
 		add_action( 'init', array( $this, 'maybe_apply_public_defaults' ), 5 );
+		add_action( 'init', array( 'CalPlugin_Calendars', 'maybe_migrate' ), 6 );
 		add_action( 'init', array( $this, 'load_textdomain' ) );
 		add_action( 'rest_api_init', array( 'CalPlugin_Frontend', 'register_routes' ) );
 
@@ -64,6 +65,7 @@ class CalPlugin_Plugin {
 	public static function activate() {
 		CalPlugin_Events::register();
 		self::ensure_defaults();
+		CalPlugin_Calendars::maybe_migrate();
 		CalPlugin_Events::maybe_seed();
 		update_option( 'calplugin_version', CALPLUGIN_VERSION );
 		flush_rewrite_rules();
@@ -167,6 +169,12 @@ class CalPlugin_Plugin {
 			'enable_share'       => 1,
 			'visitor_local_time' => 0,
 			'show_title'         => 1,
+			'show_caption'       => 1,
+			'show_nav'           => 1,
+			'show_period'        => 1,
+			'show_weekdays'      => 1,
+			'show_pager'         => 1,
+			'show_group_headings'=> 1,
 			'calendar_language'  => '',
 			'analytics_id'       => '',
 			'text_overrides'     => array(),
@@ -178,7 +186,10 @@ class CalPlugin_Plugin {
 	 *
 	 * @return array
 	 */
-	public static function settings() {
+	public static function settings( $calendar_id = '' ) {
+		if ( class_exists( 'CalPlugin_Calendars' ) ) {
+			return CalPlugin_Calendars::settings( $calendar_id );
+		}
 		$saved = get_option( 'calplugin_settings', array() );
 		if ( ! is_array( $saved ) ) {
 			$saved = array();
@@ -231,7 +242,11 @@ class CalPlugin_Plugin {
 			$saved['masonry_per_page']   = 12;
 			$saved['title_size']         = 28;
 			$saved['show_tags']          = 0;
-			update_option( 'calplugin_settings', array_merge( self::default_settings(), $saved ) );
+			$merged = array_merge( self::default_settings(), $saved );
+			update_option( 'calplugin_settings', $merged );
+			if ( class_exists( 'CalPlugin_Calendars' ) && get_option( CalPlugin_Calendars::OPTION ) ) {
+				CalPlugin_Calendars::save_settings( CalPlugin_Calendars::default_id(), $merged );
+			}
 		}
 		update_option( 'calplugin_public_defaults', '6' );
 	}

@@ -82,6 +82,22 @@
 	font-size: 13px;
 }
 
+.calplugin-admin .calplugin-shortcode {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+	margin: 6px 0 12px;
+}
+
+.calplugin-admin .calplugin-shortcode input {
+	max-width: 280px;
+	font-family: Consolas, Monaco, monospace;
+}
+
+.calplugin-admin .calplugin-calendar-switch {
+	margin: 12px 0 16px;
+}
+
 @media (max-width: 900px) {
 	.calplugin-admin .calplugin-grid,
 	.calplugin-admin .calplugin-row {

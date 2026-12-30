@@ -20,6 +20,10 @@
     "title": {
       "type": "string",
       "default": ""
+    },
+    "calendar": {
+      "type": "string",
+      "default": ""
     }
   },
   "editorScript": "calplugin-block"

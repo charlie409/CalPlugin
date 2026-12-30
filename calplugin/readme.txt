@@ -4,7 +4,7 @@ Tags: calendar, events, event calendar, agenda
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.1.4
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -21,14 +21,16 @@ Visitors can:
 * Open an event to see the time, venue, full address, map, description, and a ticket or registration link
 * Add an event to their own calendar or share the page
 
-Site owners can set the title, date and time, all-day flag, time zone, venue, address, description, image, video, category and color, and link for each event. They can import a CSV file, an ICS file, or a public Google Calendar or ICS URL. Display options live under Event Calendar → Settings, including layout counts, event elements, theme, popup contents, and carousel or slider controls. A Google Maps key shows Google Maps in the popup; otherwise the popup uses OpenStreetMap.
+Site owners can set the title, date and time, all-day flag, time zone, venue, address, description, image, video, category and color, and link for each event. They can import a CSV file, an ICS file, or a public Google Calendar or ICS URL. Display options live under Event Calendar → Settings, including layout counts, event elements, theme, popup contents, carousel or slider controls, and checkboxes that hide the title, caption, date navigation, period heading, weekday labels, pagination, and group headings. A Google Maps key shows Google Maps in the popup; otherwise the popup uses OpenStreetMap.
+
+A site can have more than one calendar. Open Event Calendar → Calendars to create a calendar, then add its events and choose its display settings. Each calendar has its own shortcode, shown on the Calendars screen and on Embed so it can be copied onto a page. The Event Calendar block lets the owner pick which calendar to show. Existing pages that use `[calplugin]` keep showing the default calendar.
 
 == Installation ==
 
 1. In WordPress, go to Plugins → Add New → Upload Plugin.
 2. Choose the CalPlugin ZIP and click Install Now, then Activate.
 3. Open Event Calendar to review or add events.
-4. Add the calendar to a page with the Event Calendar block, or paste the shortcode `[calplugin]`.
+4. Add the calendar to a page with the Event Calendar block, or paste the shortcode `[calplugin]`. To publish another calendar, create it under Event Calendar → Calendars and paste that calendar’s shortcode, such as `[calplugin id="2"]`.
 
 == Frequently Asked Questions ==
 
@@ -38,11 +40,16 @@ Site owners can set the title, date and time, all-day flag, time zone, venue, ad
 
 `view` can be `month`, `week`, `day`, `list`, `grid`, `masonry`, `carousel`, or `slider`.
 
+`[calplugin]` shows the default calendar. `[calplugin id="2"]` shows the calendar with that id. The id is listed on Event Calendar → Calendars.
+
 = Does this plugin need an external calendar service? =
 
 No. Events are stored in WordPress.
 
 == Changelog ==
+
+= 1.2.0 =
+* Owners can hide the title, caption, date navigation, period heading, month weekday labels, pagination, and group headings. A site can hold more than one calendar, each with its own events, display settings, and shortcode. `[calplugin]` still shows the default calendar.
 
 = 1.1.4 =
 * List dates are a tall light-gray column the height of the card, with the month and day near the top and a smaller thumbnail. Grid and masonry date badges are larger, with a clearer month above the day.

@@ -21,9 +21,10 @@ The uploadable plugin is `dist/calplugin.zip`.
 [calplugin view="masonry"]
 [calplugin view="carousel"]
 [calplugin view="slider"]
+[calplugin id="2"]
 ```
 
-Activation adds sample events so the calendar is visible immediately. Display options are under **Event Calendar → Settings**.
+Activation adds sample events so the calendar is visible immediately. Display options are under **Event Calendar → Settings**, including checkboxes that hide the title, caption, and other widget chrome. Additional calendars are created under **Event Calendar → Calendars**. Each calendar has its own events, settings, and shortcode. `[calplugin]` shows the default calendar. `[calplugin id="2"]` shows the calendar with that id. The block has a calendar picker.
 
 ## Rebuild the ZIP
 

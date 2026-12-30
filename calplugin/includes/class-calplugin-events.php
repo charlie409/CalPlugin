@@ -81,6 +81,7 @@ class CalPlugin_Events {
 			'address',
 			'timezone',
 			'video_url',
+			'calendar',
 		);
 	}
 
@@ -132,12 +133,17 @@ class CalPlugin_Events {
 		if ( '' === $color && $type ) {
 			$color = $type['color'];
 		}
+		$calendar_id = (string) self::get_meta( $post_id, 'calendar', '' );
+		if ( '' === $calendar_id ) {
+			$calendar_id = CalPlugin_Calendars::default_id();
+		}
 		if ( '' === $color ) {
-			$color = CalPlugin_Plugin::settings()['accent_color'];
+			$color = CalPlugin_Plugin::settings( $calendar_id )['accent_color'];
 		}
 
 		return array(
 			'id'           => (int) $post_id,
+			'calendar_id'  => $calendar_id,
 			'title'        => $post->post_title,
 			'description'  => $post->post_content,
 			'status'       => $post->post_status,
@@ -230,6 +236,7 @@ class CalPlugin_Events {
 				'search'  => '',
 				'order'   => 'ASC',
 				'per_page'=> -1,
+				'calendar'=> '',
 			)
 		);
 
@@ -246,10 +253,14 @@ class CalPlugin_Events {
 			)
 		);
 
-		$events = array();
+		$calendar = '' !== (string) $args['calendar'] ? CalPlugin_Calendars::resolve( $args['calendar'] ) : '';
+		$events   = array();
 		foreach ( $query->posts as $post ) {
 			$event = self::get_event( $post->ID );
 			if ( $event && $event['start'] ) {
+				if ( '' !== $calendar && (string) $event['calendar_id'] !== (string) $calendar ) {
+					continue;
+				}
 				$events[] = $event;
 			}
 		}
@@ -263,8 +274,14 @@ class CalPlugin_Events {
 	 * @return array
 	 */
 	public static function public_occurrences( $args = array() ) {
-		$settings = CalPlugin_Plugin::settings();
-		$events   = self::query_events( array( 'status' => 'publish' ) );
+		$calendar_id = isset( $args['calendar'] ) ? CalPlugin_Calendars::resolve( $args['calendar'] ) : CalPlugin_Calendars::default_id();
+		$settings    = CalPlugin_Plugin::settings( $calendar_id );
+		$events      = self::query_events(
+			array(
+				'status'   => 'publish',
+				'calendar' => $calendar_id,
+			)
+		);
 		$now      = current_time( 'timestamp' );
 		$range_start = isset( $args['start'] ) ? strtotime( $args['start'] . ' 00:00:00' ) : strtotime( '-2 years', $now );
 		$range_end   = isset( $args['end'] ) ? strtotime( $args['end'] . ' 23:59:59' ) : strtotime( '+3 years', $now );
@@ -373,7 +390,8 @@ class CalPlugin_Events {
 	 * @return array
 	 */
 	public static function public_payload( $event ) {
-		$settings    = CalPlugin_Plugin::settings();
+		$calendar_id = isset( $event['calendar_id'] ) ? $event['calendar_id'] : CalPlugin_Calendars::default_id();
+		$settings    = CalPlugin_Plugin::settings( $calendar_id );
 		$button_text = $event['button_text'] ? $event['button_text'] : $settings['button_text'];
 		$description = wp_kses_post( wpautop( $event['description'] ) );
 		$words       = ( isset( $settings['excerpt_length'] ) && 'brief' === $settings['excerpt_length'] ) ? 16 : 36;
@@ -449,6 +467,26 @@ class CalPlugin_Events {
 			),
 			home_url( '/' )
 		);
+	}
+
+	/**
+	 * Calendar id to store on an event.
+	 *
+	 * @param array $input Input.
+	 * @param int   $post_id Existing ID or 0.
+	 * @return string
+	 */
+	private static function calendar_for_save( $input, $post_id ) {
+		if ( isset( $input['calendar_id'] ) && '' !== (string) $input['calendar_id'] ) {
+			return CalPlugin_Calendars::resolve( $input['calendar_id'] );
+		}
+		if ( $post_id ) {
+			$current = (string) self::get_meta( $post_id, 'calendar', '' );
+			if ( '' !== $current ) {
+				return CalPlugin_Calendars::resolve( $current );
+			}
+		}
+		return CalPlugin_Calendars::default_id();
 	}
 
 	/**
@@ -544,6 +582,7 @@ class CalPlugin_Events {
 			'tags'         => isset( $input['tags'] ) ? sanitize_text_field( $input['tags'] ) : '',
 			'repeat'       => $repeat,
 			'repeat_until' => $repeat_until,
+			'calendar'     => self::calendar_for_save( $input, $post_id ),
 		);
 
 		foreach ( $meta as $key => $value ) {

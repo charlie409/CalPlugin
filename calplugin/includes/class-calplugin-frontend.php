@@ -53,6 +53,28 @@ class CalPlugin_Frontend {
 			CALPLUGIN_VERSION,
 			true
 		);
+		self::localize_block();
+	}
+
+	/**
+	 * Pass the calendar list to the block editor.
+	 */
+	private static function localize_block() {
+		$choices = array();
+		foreach ( CalPlugin_Calendars::all() as $calendar ) {
+			$choices[] = array(
+				'id'   => (string) $calendar['id'],
+				'name' => (string) $calendar['name'],
+			);
+		}
+		wp_localize_script(
+			'calplugin-block',
+			'calpluginBlock',
+			array(
+				'calendars' => $choices,
+				'defaultId' => CalPlugin_Calendars::default_id(),
+			)
+		);
 	}
 
 	/**
@@ -89,6 +111,7 @@ class CalPlugin_Frontend {
 			array(
 				'view'  => isset( $attributes['view'] ) ? $attributes['view'] : '',
 				'title' => isset( $attributes['title'] ) ? $attributes['title'] : '',
+				'id'    => isset( $attributes['calendar'] ) ? $attributes['calendar'] : '',
 			)
 		);
 	}
@@ -104,6 +127,7 @@ class CalPlugin_Frontend {
 			array(
 				'view'  => '',
 				'title' => '',
+				'id'    => '',
 			),
 			$atts,
 			'calplugin'
@@ -121,21 +145,24 @@ class CalPlugin_Frontend {
 		self::$needs_assets = true;
 		self::enqueue_assets();
 
-		$settings = CalPlugin_Plugin::settings();
-		$view     = isset( $atts['view'] ) ? sanitize_key( $atts['view'] ) : '';
+		$calendar_id = CalPlugin_Calendars::resolve( isset( $atts['id'] ) ? $atts['id'] : '' );
+		$settings    = CalPlugin_Plugin::settings( $calendar_id );
+		$view        = isset( $atts['view'] ) ? sanitize_key( $atts['view'] ) : '';
 		if ( ! in_array( $view, CalPlugin_Plugin::views(), true ) ) {
 			$view = $settings['default_view'];
 		}
 		$title = isset( $atts['title'] ) && '' !== $atts['title'] ? sanitize_text_field( $atts['title'] ) : $settings['widget_title'];
 
-		$config = self::public_config( $view, $title );
+		$config = self::public_config( $view, $title, $calendar_id );
 		$id     = 'calplugin-' . wp_unique_id();
 
 		ob_start();
 		echo '<div class="calplugin" id="' . esc_attr( $id ) . '" data-calplugin="' . esc_attr( wp_json_encode( $config ) ) . '">';
 		echo '<div class="calplugin-fallback">';
-		echo '<p class="calplugin-fallback-title">' . esc_html( $title ) . '</p>';
-		echo self::noscript_list();
+		if ( ! empty( $settings['show_title'] ) ) {
+			echo '<p class="calplugin-fallback-title">' . esc_html( $title ) . '</p>';
+		}
+		echo self::noscript_list( $calendar_id );
 		echo '</div>';
 		echo '</div>';
 
@@ -153,7 +180,7 @@ class CalPlugin_Frontend {
 		}
 
 		if ( ! empty( $settings['enable_schema'] ) ) {
-			echo self::schema_script(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			echo self::schema_script( $calendar_id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		}
 
 		return ob_get_clean();
@@ -166,13 +193,21 @@ class CalPlugin_Frontend {
 	 * @param string $title Title.
 	 * @return array
 	 */
-	public static function public_config( $view, $title ) {
-		$settings = CalPlugin_Plugin::settings();
+	public static function public_config( $view, $title, $calendar_id = '' ) {
+		$calendar_id = CalPlugin_Calendars::resolve( $calendar_id );
+		$settings    = CalPlugin_Plugin::settings( $calendar_id );
 		return array(
-			'restUrl'     => esc_url_raw( rest_url( 'calplugin/v1/events' ) ),
+			'restUrl'     => esc_url_raw( add_query_arg( 'calendar', $calendar_id, rest_url( 'calplugin/v1/events' ) ) ),
+			'calendarId'  => $calendar_id,
 			'view'        => $view,
 			'title'       => $title,
 			'showTitle'   => ! empty( $settings['show_title'] ),
+			'showCaption' => ! empty( $settings['show_caption'] ),
+			'showNav'     => ! empty( $settings['show_nav'] ),
+			'showPeriod'  => ! empty( $settings['show_period'] ),
+			'showWeekdays'=> ! empty( $settings['show_weekdays'] ),
+			'showPager'   => ! empty( $settings['show_pager'] ),
+			'showGroupHeadings' => ! empty( $settings['show_group_headings'] ),
 			'caption'     => $settings['widget_caption'],
 			'groupBy'     => $settings['group_by'],
 			'width'       => (int) $settings['calendar_width'],
@@ -297,6 +332,13 @@ class CalPlugin_Frontend {
 				'methods'             => 'GET',
 				'callback'            => array( __CLASS__, 'rest_events' ),
 				'permission_callback' => '__return_true',
+				'args'                => array(
+					'calendar' => array(
+						'type'              => 'string',
+						'required'          => false,
+						'sanitize_callback' => 'sanitize_text_field',
+					),
+				),
 			)
 		);
 		register_rest_route(
@@ -386,9 +428,11 @@ class CalPlugin_Frontend {
 	 * @return WP_REST_Response
 	 */
 	public static function rest_events( $request ) {
-		$settings = CalPlugin_Plugin::settings();
-		$args     = array(
+		$calendar_id = CalPlugin_Calendars::resolve( (string) $request->get_param( 'calendar' ) );
+		$settings    = CalPlugin_Plugin::settings( $calendar_id );
+		$args        = array(
 			'include_past' => ! empty( $settings['show_past'] ),
+			'calendar'     => $calendar_id,
 		);
 		$start = $request->get_param( 'start' );
 		$end   = $request->get_param( 'end' );
@@ -433,10 +477,11 @@ class CalPlugin_Frontend {
 	 *
 	 * @return string
 	 */
-	private static function noscript_list() {
-		$events = CalPlugin_Events::public_occurrences();
+	private static function noscript_list( $calendar_id = '' ) {
+		$calendar_id = CalPlugin_Calendars::resolve( $calendar_id );
+		$events      = CalPlugin_Events::public_occurrences( array( 'calendar' => $calendar_id ) );
 		if ( ! $events ) {
-			return '<p>' . esc_html( CalPlugin_Plugin::settings()['empty_message'] ) . '</p>';
+			return '<p>' . esc_html( CalPlugin_Plugin::settings( $calendar_id )['empty_message'] ) . '</p>';
 		}
 		$html = '<ul class="calplugin-noscript">';
 		foreach ( array_slice( $events, 0, 20 ) as $event ) {
@@ -455,8 +500,8 @@ class CalPlugin_Frontend {
 	 *
 	 * @return string
 	 */
-	private static function schema_script() {
-		$events = array_slice( CalPlugin_Events::public_occurrences(), 0, 30 );
+	private static function schema_script( $calendar_id = '' ) {
+		$events = array_slice( CalPlugin_Events::public_occurrences( array( 'calendar' => CalPlugin_Calendars::resolve( $calendar_id ) ) ), 0, 30 );
 		$graph  = array();
 		foreach ( $events as $event ) {
 			$item = array(

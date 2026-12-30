@@ -327,22 +327,31 @@
 		var self = this;
 		this.shell.innerHTML = '';
 
-		if (this.config.showTitle !== false) {
-			var headerKids = [el('h2', { className: 'calplugin-title', text: this.config.title || '' })];
-			if (this.config.caption) {
+		var showTitle = this.config.showTitle !== false;
+		var showCaption = this.config.showCaption !== false && this.config.caption;
+		if (showTitle || showCaption) {
+			var headerKids = [];
+			if (showTitle) {
+				headerKids.push(el('h2', { className: 'calplugin-title', text: this.config.title || '' }));
+			}
+			if (showCaption) {
 				headerKids.push(el('p', { className: 'calplugin-caption', text: this.config.caption }));
 			}
 			this.shell.appendChild(el('div', { className: 'calplugin-header', style: { textAlign: this.config.titleAlign || 'center' } }, headerKids));
 		}
 
 		var toolbar = el('div', { className: 'calplugin-toolbar' });
-		if (!this.isAgendaView()) {
-			toolbar.appendChild(el('div', { className: 'calplugin-nav' }, [
-				el('button', { type: 'button', className: 'calplugin-iconbtn', 'aria-label': this.strings.previous || 'Previous', text: '‹', onClick: function () { self.shift(-1); } }),
-				el('button', { type: 'button', className: 'calplugin-iconbtn', 'aria-label': this.strings.next || 'Next', text: '›', onClick: function () { self.shift(1); } }),
-				el('button', { type: 'button', className: 'calplugin-btn', text: this.strings.today || 'Today', onClick: function () { self.goToday(); } }),
-				el('div', { className: 'calplugin-period', text: this.periodLabel() }),
-			]));
+		if (!this.isAgendaView() && (this.config.showNav !== false || this.config.showPeriod !== false)) {
+			var navKids = [];
+			if (this.config.showNav !== false) {
+				navKids.push(el('button', { type: 'button', className: 'calplugin-iconbtn', 'aria-label': this.strings.previous || 'Previous', text: '‹', onClick: function () { self.shift(-1); } }));
+				navKids.push(el('button', { type: 'button', className: 'calplugin-iconbtn', 'aria-label': this.strings.next || 'Next', text: '›', onClick: function () { self.shift(1); } }));
+				navKids.push(el('button', { type: 'button', className: 'calplugin-btn', text: this.strings.today || 'Today', onClick: function () { self.goToday(); } }));
+			}
+			if (this.config.showPeriod !== false) {
+				navKids.push(el('div', { className: 'calplugin-period', text: this.periodLabel() }));
+			}
+			toolbar.appendChild(el('div', { className: 'calplugin-nav' }, navKids));
 		}
 
 		if (this.config.showSwitcher) {
@@ -589,7 +598,7 @@
 		var groups = this.groupEvents(monthEvents);
 		var self = this;
 		groups.forEach(function (group) {
-			if (group.label) {
+			if (group.label && self.config.showGroupHeadings !== false) {
 				self.body.appendChild(el('h3', { className: 'calplugin-group', text: group.label }));
 			}
 			if (self.view === 'grid' || self.view === 'masonry') {
@@ -612,7 +621,9 @@
 			weekdays.appendChild(el('div', { className: 'calplugin-weekday', text: this.formatDay(addDays(labelDate, i), { weekday: 'short' }) }));
 		}
 		wrap.className = 'calplugin-month-scroll';
-		wrap.appendChild(weekdays);
+		if (this.config.showWeekdays !== false) {
+			wrap.appendChild(weekdays);
+		}
 
 		var grid = el('div', { className: 'calplugin-month' });
 		var first = new Date(this.cursor.getFullYear(), this.cursor.getMonth(), 1);
@@ -793,6 +804,9 @@
 	};
 
 	Calendar.prototype.pageSize = function () {
+		if (this.config.showPager === false) {
+			return 10000;
+		}
 		var mobile = this.isMobile();
 		if (this.view === 'grid') {
 			var rows = mobile ? (Number(this.config.rowsPerPageMobile) || 10) : (Number(this.config.rowsPerPage) || 10);
@@ -823,7 +837,7 @@
 
 	Calendar.prototype.renderPager = function (pages) {
 		var self = this;
-		if (pages <= 1) {
+		if (pages <= 1 || this.config.showPager === false) {
 			return null;
 		}
 		return el('div', { className: 'calplugin-pager' }, [
