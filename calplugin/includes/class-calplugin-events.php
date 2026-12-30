@@ -564,6 +564,25 @@ class CalPlugin_Events {
 			delete_post_thumbnail( $post_id );
 		}
 
+		if ( ! empty( $meta['location'] ) ) {
+			$venues = self::venues();
+			$venue_id = sanitize_title( $meta['location'] );
+			if ( ! isset( $venues[ $venue_id ] ) ) {
+				$venues[ $venue_id ] = array(
+					'name'    => $meta['location'],
+					'address' => isset( $meta['address'] ) ? $meta['address'] : '',
+				);
+				update_option( 'calplugin_venues', $venues );
+			}
+		}
+		if ( ! empty( $meta['host'] ) ) {
+			$hosts = self::hosts();
+			if ( ! in_array( $meta['host'], $hosts, true ) ) {
+				$hosts[] = $meta['host'];
+				update_option( 'calplugin_hosts', $hosts );
+			}
+		}
+
 		return $post_id;
 	}
 
@@ -762,8 +781,8 @@ class CalPlugin_Events {
 				'type'        => 'Class',
 				'link'        => 'https://example.com/register',
 				'button_text' => 'Register',
-				'repeat'      => 'weekly',
-				'repeat_until'=> $day( 56 ),
+				'repeat'      => 'none',
+				'repeat_until'=> '',
 			),
 			array(
 				'title'       => 'Neighborhood meetup',
@@ -881,7 +900,7 @@ class CalPlugin_Events {
 	 * Replace old solid-color sample covers with the bundled illustrations.
 	 */
 	public static function maybe_refresh_sample_images() {
-		if ( '5' === (string) get_option( 'calplugin_sample_art' ) ) {
+		if ( '6' === (string) get_option( 'calplugin_sample_art' ) ) {
 			return;
 		}
 		if ( ! get_option( 'calplugin_seeded' ) ) {
@@ -926,7 +945,8 @@ class CalPlugin_Events {
 		}
 
 		self::maybe_seed_more_samples();
-		update_option( 'calplugin_sample_art', 5 );
+		self::maybe_unrepeat_sample_class();
+		update_option( 'calplugin_sample_art', 6 );
 	}
 
 	/**
@@ -1029,7 +1049,7 @@ class CalPlugin_Events {
 			$term = get_term_by( 'name', $row[2], self::TAXONOMY );
 			$input = array(
 				'title'       => $row[0],
-				'description' => 'A sample event for the public calendar. Visitors can open it to see the time, place, and full description.',
+				'description' => 'A sample event with a longer note so the list can show two or three lines of the description before the visitor opens the event.',
 				'start_date'  => $day( $row[3] ),
 				'end_date'    => $day( $row[3] ),
 				'start_time'  => $row[4],
@@ -1056,7 +1076,7 @@ class CalPlugin_Events {
 	 * Lengthen short sample descriptions so cards can show an excerpt and Show More.
 	 */
 	public static function maybe_lengthen_sample_copy() {
-		if ( '1' === (string) get_option( 'calplugin_sample_copy' ) ) {
+		if ( '2' === (string) get_option( 'calplugin_sample_copy' ) ) {
 			return;
 		}
 
@@ -1070,6 +1090,12 @@ class CalPlugin_Events {
 			'Open studios weekend'           => 'Artists open their studios across the quarter. Drop in at any time during the weekend. A printed map is available at the first studio on the route.',
 			'Lunchtime talk: local history'  => 'A short talk on the streets around the market, followed by questions. Seats are limited, so arrive a few minutes before the talk begins.',
 			'Year-end open house'            => 'A look back at the season, with light refreshments. Visitors can see recent work and speak with the people who made it.',
+			'Riverside sketch walk'          => 'A slow walk along the river with a sketchbook. Meet at the riverside steps, bring a pencil, and stay for the short drawing session at the end.',
+			'Late night jazz'                => 'A late set in the small room behind the bar. Doors open at nine, seats are first come, and the last number ends before midnight.',
+			'Family craft morning'           => 'A morning of simple crafts for children and the adults with them. Materials are on the tables, and finished pieces can dry until the afternoon.',
+			'Poetry open mic'                => 'An open microphone for poems, short readings, and songs. Sign up at the door, and each reader has a few minutes on the small stage.',
+			'Garden volunteer day'           => 'A morning of weeding, watering, and planting in the community beds. Gloves are provided, and the morning ends with tea by the shed.',
+			'Spring makers fair'             => 'Local makers set out tables in the market hall. Visitors can watch demonstrations, ask questions, and take home a small piece.',
 		);
 
 		foreach ( $copy as $title => $description ) {
@@ -1085,7 +1111,7 @@ class CalPlugin_Events {
 				continue;
 			}
 			$current = wp_strip_all_tags( $posts[0]->post_content );
-			if ( strlen( $current ) < 120 ) {
+			if ( strlen( $current ) < 120 || false !== strpos( $current, 'A sample event for the public calendar' ) ) {
 				wp_update_post(
 					array(
 						'ID'           => (int) $posts[0]->ID,
@@ -1095,7 +1121,7 @@ class CalPlugin_Events {
 			}
 		}
 
-		update_option( 'calplugin_sample_copy', '1' );
+		update_option( 'calplugin_sample_copy', '2' );
 	}
 
 	/**
@@ -1149,5 +1175,83 @@ class CalPlugin_Events {
 		wp_update_attachment_metadata( $attach_id, $metadata );
 
 		return (int) $attach_id;
+	}
+
+	/**
+	 * Stop the bundled studio class from repeating across the sample calendar.
+	 */
+	public static function maybe_unrepeat_sample_class() {
+		$posts = get_posts(
+			array(
+				'post_type'      => self::POST_TYPE,
+				'post_status'    => 'any',
+				'title'          => 'Morning studio class',
+				'posts_per_page' => 1,
+				'fields'         => 'ids',
+			)
+		);
+		if ( ! $posts ) {
+			return;
+		}
+		update_post_meta( (int) $posts[0], '_calplugin_repeat', 'none' );
+		update_post_meta( (int) $posts[0], '_calplugin_repeat_until', '' );
+	}
+
+	/**
+	 * Fill venue and host lists from events already stored.
+	 */
+	public static function maybe_seed_venue_host_lists() {
+		if ( get_option( 'calplugin_venues' ) && get_option( 'calplugin_hosts' ) ) {
+			return;
+		}
+		$venues = self::venues();
+		$hosts  = self::hosts();
+		$posts  = get_posts(
+			array(
+				'post_type'      => self::POST_TYPE,
+				'post_status'    => 'any',
+				'posts_per_page' => -1,
+				'fields'         => 'ids',
+			)
+		);
+		foreach ( $posts as $post_id ) {
+			$location = (string) self::get_meta( (int) $post_id, 'location' );
+			$address  = (string) self::get_meta( (int) $post_id, 'address' );
+			$host     = (string) self::get_meta( (int) $post_id, 'host' );
+			if ( $location ) {
+				$id = sanitize_title( $location );
+				if ( ! isset( $venues[ $id ] ) ) {
+					$venues[ $id ] = array(
+						'name'    => $location,
+						'address' => $address,
+					);
+				}
+			}
+			if ( $host && ! in_array( $host, $hosts, true ) ) {
+				$hosts[] = $host;
+			}
+		}
+		update_option( 'calplugin_venues', $venues );
+		update_option( 'calplugin_hosts', $hosts );
+	}
+
+	/**
+	 * Saved venues.
+	 *
+	 * @return array
+	 */
+	public static function venues() {
+		$saved = get_option( 'calplugin_venues', array() );
+		return is_array( $saved ) ? $saved : array();
+	}
+
+	/**
+	 * Saved host names.
+	 *
+	 * @return array
+	 */
+	public static function hosts() {
+		$saved = get_option( 'calplugin_hosts', array() );
+		return is_array( $saved ) ? array_values( $saved ) : array();
 	}
 }

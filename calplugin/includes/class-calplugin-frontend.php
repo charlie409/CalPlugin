@@ -146,6 +146,12 @@ class CalPlugin_Frontend {
 			echo '<script id="calplugin-custom-js">' . wp_strip_all_tags( $settings['custom_js'] ) . '</script>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		}
 
+		if ( ! empty( $settings['analytics_id'] ) ) {
+			$analytics_id = $settings['analytics_id'];
+			echo '<script async src="https://www.googletagmanager.com/gtag/js?id=' . esc_attr( $analytics_id ) . '"></script>';
+			echo '<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag("js",new Date());gtag("config",' . wp_json_encode( $analytics_id ) . ');</script>';
+		}
+
 		if ( ! empty( $settings['enable_schema'] ) ) {
 			echo self::schema_script(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		}
@@ -247,57 +253,12 @@ class CalPlugin_Frontend {
 			'share'       => ! empty( $settings['enable_share'] ),
 			'visitorLocalTime' => ! empty( $settings['visitor_local_time'] ),
 			'timezone'    => wp_timezone_string(),
-			'locale'      => str_replace( '_', '-', get_locale() ),
+			'locale'      => CalPlugin_Strings::locale( $settings ),
 			'today'       => current_time( 'Y-m-d' ),
-			'strings'     => array(
-				'month'       => __( 'Month', 'calplugin' ),
-				'week'        => __( 'Week', 'calplugin' ),
-				'list'        => __( 'List', 'calplugin' ),
-				'grid'        => __( 'Grid', 'calplugin' ),
-				'masonry'     => __( 'Masonry', 'calplugin' ),
-				'carousel'    => __( 'Carousel', 'calplugin' ),
-				'slider'      => __( 'Slider', 'calplugin' ),
-				'day'         => __( 'Day', 'calplugin' ),
-				'today'       => __( 'Today', 'calplugin' ),
-				'search'      => __( 'Search events', 'calplugin' ),
-				'date'        => __( 'Date', 'calplugin' ),
-				'venue'       => __( 'Venue', 'calplugin' ),
-				'showMore'    => __( 'Show More', 'calplugin' ),
-				'showLess'    => __( 'Show Less', 'calplugin' ),
-				'anyDate'     => __( 'Any date', 'calplugin' ),
-				'todayFilter' => __( 'Today', 'calplugin' ),
-				'tomorrow'    => __( 'Tomorrow', 'calplugin' ),
-				'thisWeek'    => __( 'This week', 'calplugin' ),
-				'thisMonth'   => __( 'This month', 'calplugin' ),
-				'nextMonth'   => __( 'Next month', 'calplugin' ),
-				'eventType'   => __( 'Event Type', 'calplugin' ),
-				'location'    => __( 'Location', 'calplugin' ),
-				'host'        => __( 'Host', 'calplugin' ),
-				'allTypes'    => __( 'All types', 'calplugin' ),
-				'allLocations'=> __( 'All locations', 'calplugin' ),
-				'allHosts'    => __( 'All hosts', 'calplugin' ),
-				'allDay'      => __( 'All day', 'calplugin' ),
-				'more'        => __( 'more', 'calplugin' ),
-				'when'        => __( 'When', 'calplugin' ),
-				'where'       => __( 'Where', 'calplugin' ),
-				'directions'  => __( 'Get Directions', 'calplugin' ),
-				'addCalendar' => __( 'Add to Calendar', 'calplugin' ),
-				'google'      => __( 'Google Calendar', 'calplugin' ),
-				'ics'         => __( 'Download .ics', 'calplugin' ),
-				'shareLabel'  => __( 'Share', 'calplugin' ),
-				'copyLink'    => __( 'Copy Link', 'calplugin' ),
-				'copied'      => __( 'Link copied', 'calplugin' ),
-				'email'       => __( 'Invite via Email', 'calplugin' ),
-				'close'       => __( 'Close', 'calplugin' ),
-				'previous'    => __( 'Previous', 'calplugin' ),
-				'next'        => __( 'Next', 'calplugin' ),
-				'loading'     => __( 'Loading events…', 'calplugin' ),
-				'noEvents'    => $settings['empty_message'],
-				'print'       => __( 'Print', 'calplugin' ),
-				'filters'     => __( 'Filters', 'calplugin' ),
-				'tags'        => __( 'Tags', 'calplugin' ),
-				'previousEvents' => __( 'Previous Events', 'calplugin' ),
-				'nextEvents'  => __( 'Next Events', 'calplugin' ),
+			'analyticsId' => $settings['analytics_id'],
+			'strings'     => array_merge(
+				CalPlugin_Strings::for_settings( $settings ),
+				array( 'noEvents' => $settings['empty_message'] )
 			),
 		);
 	}

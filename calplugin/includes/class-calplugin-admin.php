@@ -26,6 +26,10 @@ class CalPlugin_Admin {
 		add_action( 'admin_post_calplugin_delete_type', array( __CLASS__, 'handle_delete_type' ) );
 		add_action( 'admin_post_calplugin_save_settings', array( __CLASS__, 'handle_save_settings' ) );
 		add_action( 'admin_post_calplugin_import', array( __CLASS__, 'handle_import' ) );
+		add_action( 'admin_post_calplugin_save_venue', array( __CLASS__, 'handle_save_venue' ) );
+		add_action( 'admin_post_calplugin_delete_venue', array( __CLASS__, 'handle_delete_venue' ) );
+		add_action( 'admin_post_calplugin_save_host', array( __CLASS__, 'handle_save_host' ) );
+		add_action( 'admin_post_calplugin_delete_host', array( __CLASS__, 'handle_delete_host' ) );
 		add_filter( 'plugin_action_links_' . CALPLUGIN_BASENAME, array( __CLASS__, 'action_links' ) );
 	}
 
@@ -45,6 +49,8 @@ class CalPlugin_Admin {
 		add_submenu_page( 'calplugin', __( 'Events', 'calplugin' ), __( 'Events', 'calplugin' ), 'edit_posts', 'calplugin', array( __CLASS__, 'render_events' ) );
 		add_submenu_page( 'calplugin', __( 'Add event', 'calplugin' ), __( 'Add event', 'calplugin' ), 'edit_posts', 'calplugin-event', array( __CLASS__, 'render_event_editor' ) );
 		add_submenu_page( 'calplugin', __( 'Event types', 'calplugin' ), __( 'Event types', 'calplugin' ), 'edit_posts', 'calplugin-types', array( __CLASS__, 'render_types' ) );
+		add_submenu_page( 'calplugin', __( 'Venues', 'calplugin' ), __( 'Venues', 'calplugin' ), 'edit_posts', 'calplugin-venues', array( __CLASS__, 'render_venues' ) );
+		add_submenu_page( 'calplugin', __( 'Hosts', 'calplugin' ), __( 'Hosts', 'calplugin' ), 'edit_posts', 'calplugin-hosts', array( __CLASS__, 'render_hosts' ) );
 		add_submenu_page( 'calplugin', __( 'Import', 'calplugin' ), __( 'Import', 'calplugin' ), 'edit_posts', 'calplugin-import', array( __CLASS__, 'render_import' ) );
 		add_submenu_page( 'calplugin', __( 'Settings', 'calplugin' ), __( 'Settings', 'calplugin' ), 'manage_options', 'calplugin-settings', array( __CLASS__, 'render_settings' ) );
 		add_submenu_page( 'calplugin', __( 'Embed', 'calplugin' ), __( 'Embed', 'calplugin' ), 'edit_posts', 'calplugin-embed', array( __CLASS__, 'render_embed' ) );
@@ -320,7 +326,12 @@ class CalPlugin_Admin {
 					<div class="calplugin-side">
 						<label>
 							<span><?php esc_html_e( 'Venue', 'calplugin' ); ?></span>
-							<input type="text" name="location" value="<?php echo esc_attr( $event['location'] ); ?>" />
+							<input type="text" name="location" list="calplugin-venue-list" value="<?php echo esc_attr( $event['location'] ); ?>" />
+							<datalist id="calplugin-venue-list">
+								<?php foreach ( CalPlugin_Events::venues() as $venue ) : ?>
+									<option value="<?php echo esc_attr( $venue['name'] ); ?>"></option>
+								<?php endforeach; ?>
+							</datalist>
 						</label>
 						<label>
 							<span><?php esc_html_e( 'Address', 'calplugin' ); ?></span>
@@ -340,7 +351,12 @@ class CalPlugin_Admin {
 						</label>
 						<label>
 							<span><?php esc_html_e( 'Host', 'calplugin' ); ?></span>
-							<input type="text" name="host" value="<?php echo esc_attr( $event['host'] ); ?>" />
+							<input type="text" name="host" list="calplugin-host-list" value="<?php echo esc_attr( $event['host'] ); ?>" />
+							<datalist id="calplugin-host-list">
+								<?php foreach ( CalPlugin_Events::hosts() as $host_name ) : ?>
+									<option value="<?php echo esc_attr( $host_name ); ?>"></option>
+								<?php endforeach; ?>
+							</datalist>
 						</label>
 						<label>
 							<span><?php esc_html_e( 'Event type', 'calplugin' ); ?></span>
@@ -678,6 +694,38 @@ class CalPlugin_Admin {
 							<label><?php esc_html_e( 'Slider duration (ms)', 'calplugin' ); ?> <input type="number" min="100" max="3000" name="slider_duration" value="<?php echo esc_attr( (string) $settings['slider_duration'] ); ?>" /></label><br />
 							<label><input type="checkbox" name="slider_autoplay" value="1" <?php checked( ! empty( $settings['slider_autoplay'] ) ); ?> /> <?php esc_html_e( 'Slider auto shift', 'calplugin' ); ?></label><br />
 							<label><?php esc_html_e( 'Slider controls color', 'calplugin' ); ?> <input type="color" name="slider_controls" value="<?php echo esc_attr( $settings['slider_controls'] ); ?>" /></label>
+						</td>
+					</tr>
+					<tr>
+						<th><label for="calendar_language"><?php esc_html_e( 'Language', 'calplugin' ); ?></label></th>
+						<td>
+							<select id="calendar_language" name="calendar_language">
+								<?php foreach ( CalPlugin_Strings::languages() as $code => $label ) : ?>
+									<option value="<?php echo esc_attr( $code ); ?>" <?php selected( $settings['calendar_language'], $code ); ?>><?php echo esc_html( $label ); ?></option>
+								<?php endforeach; ?>
+							</select>
+						</td>
+					</tr>
+					<tr>
+						<th><?php esc_html_e( 'Edit Texts', 'calplugin' ); ?></th>
+						<td>
+							<p class="description"><?php esc_html_e( 'Leave a field empty to keep the language default.', 'calplugin' ); ?></p>
+							<?php
+							$text_defaults = CalPlugin_Strings::defaults();
+							$overrides     = is_array( $settings['text_overrides'] ) ? $settings['text_overrides'] : array();
+							foreach ( $text_defaults as $text_key => $text_label ) {
+								$current = isset( $overrides[ $text_key ] ) ? $overrides[ $text_key ] : '';
+								echo '<label style="display:inline-block;margin:0 12px 8px 0;">' . esc_html( $text_label ) . '<br />';
+								echo '<input type="text" name="text_overrides[' . esc_attr( $text_key ) . ']" value="' . esc_attr( $current ) . '" /></label>';
+							}
+							?>
+						</td>
+					</tr>
+					<tr>
+						<th><label for="analytics_id"><?php esc_html_e( 'Google Analytics', 'calplugin' ); ?></label></th>
+						<td>
+							<input class="regular-text" type="text" id="analytics_id" name="analytics_id" value="<?php echo esc_attr( $settings['analytics_id'] ); ?>" placeholder="G-XXXXXXXX" />
+							<p class="description"><?php esc_html_e( 'Measurement ID. Leave empty to skip analytics.', 'calplugin' ); ?></p>
 						</td>
 					</tr>
 					<tr>
@@ -1042,10 +1090,186 @@ class CalPlugin_Admin {
 			'enable_share'       => empty( $_POST['enable_share'] ) ? 0 : 1,
 			'visitor_local_time' => empty( $_POST['visitor_local_time'] ) ? 0 : 1,
 			'show_title'         => empty( $_POST['show_title'] ) ? 0 : 1,
+			'calendar_language'  => ( isset( $_POST['calendar_language'] ) && array_key_exists( sanitize_text_field( wp_unslash( $_POST['calendar_language'] ) ), CalPlugin_Strings::languages() ) ) ? sanitize_text_field( wp_unslash( $_POST['calendar_language'] ) ) : '',
+			'analytics_id'       => isset( $_POST['analytics_id'] ) ? preg_replace( '/[^A-Za-z0-9\-]/', '', sanitize_text_field( wp_unslash( $_POST['analytics_id'] ) ) ) : '',
+			'text_overrides'     => self::sanitize_text_overrides(),
 		);
 
 		update_option( 'calplugin_settings', $settings );
 		wp_safe_redirect( admin_url( 'admin.php?page=calplugin-settings&calplugin_notice=saved' ) );
+		exit;
+	}
+
+	/**
+	 * Sanitize edited interface strings.
+	 *
+	 * @return array
+	 */
+	private static function sanitize_text_overrides() {
+		$raw = isset( $_POST['text_overrides'] ) && is_array( $_POST['text_overrides'] ) ? wp_unslash( $_POST['text_overrides'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$out = array();
+		foreach ( CalPlugin_Strings::defaults() as $key => $label ) {
+			if ( ! empty( $raw[ $key ] ) ) {
+				$out[ $key ] = sanitize_text_field( $raw[ $key ] );
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Venues screen.
+	 */
+	public static function render_venues() {
+		if ( ! current_user_can( 'edit_posts' ) ) {
+			wp_die( esc_html__( 'You cannot manage venues.', 'calplugin' ) );
+		}
+		$venues  = CalPlugin_Events::venues();
+		$edit_id = isset( $_GET['venue_id'] ) ? sanitize_key( wp_unslash( $_GET['venue_id'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$editing = isset( $venues[ $edit_id ] ) ? $venues[ $edit_id ] : null;
+		?>
+		<div class="wrap calplugin-admin">
+			<h1><?php esc_html_e( 'Venues', 'calplugin' ); ?></h1>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="calplugin-form">
+				<input type="hidden" name="action" value="calplugin_save_venue" />
+				<input type="hidden" name="venue_id" value="<?php echo esc_attr( $edit_id ); ?>" />
+				<?php wp_nonce_field( 'calplugin_save_venue' ); ?>
+				<p><label><?php esc_html_e( 'Venue name', 'calplugin' ); ?><br /><input class="regular-text" type="text" name="name" required value="<?php echo esc_attr( $editing ? $editing['name'] : '' ); ?>" /></label></p>
+				<p><label><?php esc_html_e( 'Address', 'calplugin' ); ?><br /><input class="large-text" type="text" name="address" value="<?php echo esc_attr( $editing ? $editing['address'] : '' ); ?>" /></label></p>
+				<?php submit_button( $editing ? __( 'Update venue', 'calplugin' ) : __( 'Add venue', 'calplugin' ) ); ?>
+			</form>
+			<table class="widefat striped">
+				<thead><tr><th><?php esc_html_e( 'Venue', 'calplugin' ); ?></th><th><?php esc_html_e( 'Address', 'calplugin' ); ?></th><th><?php esc_html_e( 'Actions', 'calplugin' ); ?></th></tr></thead>
+				<tbody>
+				<?php if ( ! $venues ) : ?>
+					<tr><td colspan="3"><?php esc_html_e( 'No venues yet.', 'calplugin' ); ?></td></tr>
+				<?php endif; ?>
+				<?php foreach ( $venues as $id => $venue ) : ?>
+					<tr>
+						<td><?php echo esc_html( $venue['name'] ); ?></td>
+						<td><?php echo esc_html( $venue['address'] ); ?></td>
+						<td>
+							<a href="<?php echo esc_url( admin_url( 'admin.php?page=calplugin-venues&venue_id=' . rawurlencode( $id ) ) ); ?>"><?php esc_html_e( 'Edit', 'calplugin' ); ?></a>
+							|
+							<a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=calplugin_delete_venue&venue_id=' . rawurlencode( $id ) ), 'calplugin_delete_venue_' . $id ) ); ?>"><?php esc_html_e( 'Delete', 'calplugin' ); ?></a>
+						</td>
+					</tr>
+				<?php endforeach; ?>
+				</tbody>
+			</table>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Save a venue.
+	 */
+	public static function handle_save_venue() {
+		if ( ! current_user_can( 'edit_posts' ) ) {
+			wp_die( esc_html__( 'You cannot manage venues.', 'calplugin' ) );
+		}
+		check_admin_referer( 'calplugin_save_venue' );
+		$name = isset( $_POST['name'] ) ? sanitize_text_field( wp_unslash( $_POST['name'] ) ) : '';
+		if ( '' === $name ) {
+			wp_safe_redirect( admin_url( 'admin.php?page=calplugin-venues' ) );
+			exit;
+		}
+		$venues = CalPlugin_Events::venues();
+		$id     = isset( $_POST['venue_id'] ) ? sanitize_key( wp_unslash( $_POST['venue_id'] ) ) : '';
+		if ( '' === $id || ! isset( $venues[ $id ] ) ) {
+			$id = sanitize_title( $name );
+		}
+		$venues[ $id ] = array(
+			'name'    => $name,
+			'address' => isset( $_POST['address'] ) ? sanitize_text_field( wp_unslash( $_POST['address'] ) ) : '',
+		);
+		update_option( 'calplugin_venues', $venues );
+		wp_safe_redirect( admin_url( 'admin.php?page=calplugin-venues&calplugin_notice=saved' ) );
+		exit;
+	}
+
+	/**
+	 * Delete a venue.
+	 */
+	public static function handle_delete_venue() {
+		if ( ! current_user_can( 'edit_posts' ) ) {
+			wp_die( esc_html__( 'You cannot manage venues.', 'calplugin' ) );
+		}
+		$id = isset( $_GET['venue_id'] ) ? sanitize_key( wp_unslash( $_GET['venue_id'] ) ) : '';
+		check_admin_referer( 'calplugin_delete_venue_' . $id );
+		$venues = CalPlugin_Events::venues();
+		unset( $venues[ $id ] );
+		update_option( 'calplugin_venues', $venues );
+		wp_safe_redirect( admin_url( 'admin.php?page=calplugin-venues&calplugin_notice=deleted' ) );
+		exit;
+	}
+
+	/**
+	 * Hosts screen.
+	 */
+	public static function render_hosts() {
+		if ( ! current_user_can( 'edit_posts' ) ) {
+			wp_die( esc_html__( 'You cannot manage hosts.', 'calplugin' ) );
+		}
+		$hosts = CalPlugin_Events::hosts();
+		?>
+		<div class="wrap calplugin-admin">
+			<h1><?php esc_html_e( 'Hosts', 'calplugin' ); ?></h1>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="calplugin-form">
+				<input type="hidden" name="action" value="calplugin_save_host" />
+				<?php wp_nonce_field( 'calplugin_save_host' ); ?>
+				<p><label><?php esc_html_e( 'Host name', 'calplugin' ); ?><br /><input class="regular-text" type="text" name="name" required /></label></p>
+				<?php submit_button( __( 'Add host', 'calplugin' ) ); ?>
+			</form>
+			<table class="widefat striped">
+				<thead><tr><th><?php esc_html_e( 'Host', 'calplugin' ); ?></th><th><?php esc_html_e( 'Actions', 'calplugin' ); ?></th></tr></thead>
+				<tbody>
+				<?php if ( ! $hosts ) : ?>
+					<tr><td colspan="2"><?php esc_html_e( 'No hosts yet.', 'calplugin' ); ?></td></tr>
+				<?php endif; ?>
+				<?php foreach ( $hosts as $host_name ) : ?>
+					<tr>
+						<td><?php echo esc_html( $host_name ); ?></td>
+						<td><a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=calplugin_delete_host&host=' . rawurlencode( $host_name ) ), 'calplugin_delete_host_' . sanitize_title( $host_name ) ) ); ?>"><?php esc_html_e( 'Delete', 'calplugin' ); ?></a></td>
+					</tr>
+				<?php endforeach; ?>
+				</tbody>
+			</table>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Save a host.
+	 */
+	public static function handle_save_host() {
+		if ( ! current_user_can( 'edit_posts' ) ) {
+			wp_die( esc_html__( 'You cannot manage hosts.', 'calplugin' ) );
+		}
+		check_admin_referer( 'calplugin_save_host' );
+		$name = isset( $_POST['name'] ) ? sanitize_text_field( wp_unslash( $_POST['name'] ) ) : '';
+		if ( '' !== $name ) {
+			$hosts = CalPlugin_Events::hosts();
+			if ( ! in_array( $name, $hosts, true ) ) {
+				$hosts[] = $name;
+				update_option( 'calplugin_hosts', $hosts );
+			}
+		}
+		wp_safe_redirect( admin_url( 'admin.php?page=calplugin-hosts&calplugin_notice=saved' ) );
+		exit;
+	}
+
+	/**
+	 * Delete a host.
+	 */
+	public static function handle_delete_host() {
+		if ( ! current_user_can( 'edit_posts' ) ) {
+			wp_die( esc_html__( 'You cannot manage hosts.', 'calplugin' ) );
+		}
+		$name = isset( $_GET['host'] ) ? sanitize_text_field( wp_unslash( $_GET['host'] ) ) : '';
+		check_admin_referer( 'calplugin_delete_host_' . sanitize_title( $name ) );
+		$hosts = array_values( array_diff( CalPlugin_Events::hosts(), array( $name ) ) );
+		update_option( 'calplugin_hosts', $hosts );
+		wp_safe_redirect( admin_url( 'admin.php?page=calplugin-hosts&calplugin_notice=deleted' ) );
 		exit;
 	}
 

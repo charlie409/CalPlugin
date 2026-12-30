@@ -42,6 +42,7 @@ class CalPlugin_Plugin {
 		add_action( 'init', array( 'CalPlugin_Events', 'maybe_sample_coordinates' ), 21 );
 		add_action( 'init', array( 'CalPlugin_Events', 'maybe_lengthen_sample_copy' ), 22 );
 		add_action( 'init', array( 'CalPlugin_Events', 'maybe_seed_more_samples' ), 23 );
+		add_action( 'init', array( 'CalPlugin_Events', 'maybe_seed_venue_host_lists' ), 24 );
 		add_action( 'init', array( $this, 'maybe_apply_public_defaults' ), 5 );
 		add_action( 'init', array( $this, 'load_textdomain' ) );
 		add_action( 'rest_api_init', array( 'CalPlugin_Frontend', 'register_routes' ) );
@@ -166,6 +167,9 @@ class CalPlugin_Plugin {
 			'enable_share'       => 1,
 			'visitor_local_time' => 0,
 			'show_title'         => 1,
+			'calendar_language'  => '',
+			'analytics_id'       => '',
+			'text_overrides'     => array(),
 		);
 	}
 

@@ -739,11 +739,11 @@
 				for (var t = 0; t < 7; t++) {
 					if (sameDay(addDays(start, t), now)) weekHasToday = true;
 				}
-				if (weekHasToday) {
+				if (sameDay(day, now)) {
 					var nowMin = now.getHours() * 60 + now.getMinutes();
 					if (nowMin >= startHour * 60 && nowMin <= endHour * 60) {
 						col.appendChild(el('div', {
-							className: 'calplugin-now' + (sameDay(day, now) ? '' : ' is-continue'),
+							className: 'calplugin-now',
 							style: { top: (((nowMin - startHour * 60) / (hours * 60)) * 100) + '%' },
 						}));
 					}
@@ -1009,8 +1009,7 @@
 		]));
 		var media = el('div', { className: 'calplugin-card-media' }, mediaChildren);
 		if (masonryIndex !== null && masonryIndex !== undefined) {
-			var heights = [248, 176, 292, 204, 268, 188];
-			media.style.height = heights[masonryIndex % heights.length] + 'px';
+			media.classList.add('is-masonry');
 		}
 		var body = this.eventBits(event).concat([
 			this.show('showExcerpt') && event.excerpt ? excerpt : null,
@@ -1303,6 +1302,9 @@
 		if (this.config.directLink !== false && event && event.occurrenceId) {
 			history.replaceState(null, '', '#calplugin-event-' + event.occurrenceId);
 		}
+		if (this.config.analyticsId && typeof window.gtag === 'function') {
+			window.gtag('event', 'view_event', { event_category: 'calendar', event_label: event.title || '' });
+		}
 		this.render();
 	};
 
@@ -1343,11 +1345,7 @@
 		if (event.allDay) {
 			return label + ' · ' + (this.strings.allDay || 'All day');
 		}
-		var time = this.formatTime(event._start);
-		if (event._end) {
-			time += ' – ' + this.formatTime(event._end);
-		}
-		return label + ' ' + time;
+		return label + ' ' + this.formatTime(event._start);
 	};
 
 	Calendar.prototype.placeTiles = function (map, lat, lon) {
@@ -1518,20 +1516,24 @@
 					el('button', {
 						type: 'button',
 						className: 'calplugin-btn',
-						text: this.strings.copyLink || 'Copy Link',
 						onClick: function (e) {
 							var url = location.href;
 							if (navigator.clipboard && navigator.clipboard.writeText) {
 								navigator.clipboard.writeText(url);
 							}
-							e.currentTarget.textContent = self.strings.copied || 'Link copied';
+							e.currentTarget.querySelector('span:last-child').textContent = self.strings.copied || 'Link copied';
 						},
-					}),
+					}, [
+						el('span', { className: 'calplugin-share-icon', 'aria-hidden': 'true', html: '<svg viewBox="0 0 16 16" width="14" height="14"><path fill="currentColor" d="M6.2 9.8a2.5 2.5 0 0 1 0-3.5l2-2a2.5 2.5 0 1 1 3.5 3.5l-.7.7-.9-.9.7-.7a1.2 1.2 0 1 0-1.7-1.7l-2 2a1.2 1.2 0 0 0 0 1.7zm3.6-3.6a2.5 2.5 0 0 1 0 3.5l-2 2a2.5 2.5 0 1 1-3.5-3.5l.7-.7.9.9-.7.7a1.2 1.2 0 1 0 1.7 1.7l2-2a1.2 1.2 0 0 0 0-1.7z"/></svg>' }),
+						el('span', { text: this.strings.copyLink || 'Copy Link' }),
+					]),
 					el('a', {
 						className: 'calplugin-btn',
 						href: 'mailto:?subject=' + encodeURIComponent(event.title) + '&body=' + encodeURIComponent(location.href),
-						text: this.strings.email || 'Invite via Email',
-					}),
+					}, [
+						el('span', { className: 'calplugin-share-icon', 'aria-hidden': 'true', html: '<svg viewBox="0 0 16 16" width="14" height="14"><path fill="currentColor" d="M2 3.5h12v9H2zm1.2 1.2 4.8 3.4 4.8-3.4H3.2zM3.2 11.3h9.6V6.2L8 9.5 3.2 6.2z"/></svg>' }),
+						el('span', { text: this.strings.email || 'Invite via Email' }),
+					]),
 				]),
 			]);
 		}

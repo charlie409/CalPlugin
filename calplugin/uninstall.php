@@ -44,3 +44,5 @@ delete_option( 'calplugin_sample_art' );
 delete_option( 'calplugin_sample_geo' );
 delete_option( 'calplugin_sample_copy' );
 delete_option( 'calplugin_sample_more' );
+delete_option( 'calplugin_venues' );
+delete_option( 'calplugin_hosts' );
