@@ -39,6 +39,9 @@ class CalPlugin_Plugin {
 	public function boot() {
 		add_action( 'init', array( 'CalPlugin_Events', 'register' ) );
 		add_action( 'init', array( 'CalPlugin_Events', 'maybe_refresh_sample_images' ), 20 );
+		add_action( 'init', array( 'CalPlugin_Events', 'maybe_sample_coordinates' ), 21 );
+		add_action( 'init', array( 'CalPlugin_Events', 'maybe_lengthen_sample_copy' ), 22 );
+		add_action( 'init', array( $this, 'maybe_apply_public_defaults' ), 5 );
 		add_action( 'init', array( $this, 'load_textdomain' ) );
 		add_action( 'rest_api_init', array( 'CalPlugin_Frontend', 'register_routes' ) );
 
@@ -85,9 +88,25 @@ class CalPlugin_Plugin {
 			'time_format'        => '12',
 			'week_start_hour'    => 8,
 			'week_end_hour'      => 22,
-			'show_view_switcher' => 1,
-			'show_search'        => 1,
+			'show_view_switcher' => 0,
+			'show_search'        => 0,
 			'show_filters'       => 1,
+			'filter_type'        => 1,
+			'filter_date'        => 0,
+			'filter_venue'       => 0,
+			'filter_host'        => 0,
+			'show_image'         => 1,
+			'show_time'          => 1,
+			'show_venue'         => 1,
+			'show_type'          => 1,
+			'show_excerpt'       => 1,
+			'show_map'           => 1,
+			'background_color'   => '#ffffff',
+			'title_color'        => '#111111',
+			'text_color'         => '#111111',
+			'title_size'         => 24,
+			'event_spacing'      => 16,
+			'custom_css'         => '',
 			'show_past'          => 0,
 			'events_per_page'    => 8,
 			'empty_message'      => 'No events to show yet. Check back soon.',
@@ -120,6 +139,35 @@ class CalPlugin_Plugin {
 		if ( false === get_option( 'calplugin_settings', false ) ) {
 			add_option( 'calplugin_settings', self::default_settings() );
 		}
+	}
+
+	/**
+	 * Layouts an owner can choose.
+	 *
+	 * @return string[]
+	 */
+	public static function views() {
+		return array( 'month', 'week', 'day', 'list', 'grid', 'masonry', 'carousel', 'slider' );
+	}
+
+	/**
+	 * Hide the public switcher and search on sites that still have the old defaults.
+	 */
+	public function maybe_apply_public_defaults() {
+		if ( '3' === (string) get_option( 'calplugin_public_defaults' ) ) {
+			return;
+		}
+		$saved = get_option( 'calplugin_settings', array() );
+		if ( is_array( $saved ) && $saved ) {
+			$saved['show_view_switcher'] = 0;
+			$saved['show_search']        = 0;
+			$saved['filter_type']        = 1;
+			$saved['filter_date']        = 0;
+			$saved['filter_venue']       = 0;
+			$saved['filter_host']        = 0;
+			update_option( 'calplugin_settings', array_merge( self::default_settings(), $saved ) );
+		}
+		update_option( 'calplugin_public_defaults', '3' );
 	}
 
 	/**

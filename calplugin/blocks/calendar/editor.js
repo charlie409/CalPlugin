@@ -29,6 +29,9 @@
 								{ label: __( 'List', 'calplugin' ), value: 'list' },
 								{ label: __( 'Grid', 'calplugin' ), value: 'grid' },
 								{ label: __( 'Masonry', 'calplugin' ), value: 'masonry' },
+								{ label: __( 'Carousel', 'calplugin' ), value: 'carousel' },
+								{ label: __( 'Slider', 'calplugin' ), value: 'slider' },
+								{ label: __( 'Day', 'calplugin' ), value: 'day' },
 							],
 							onChange: function ( value ) {
 								props.setAttributes( { view: value } );

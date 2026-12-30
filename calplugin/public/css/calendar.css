@@ -1,12 +1,17 @@
 .calplugin {
 	--calplugin-accent: #1a73e8;
 	--calplugin-ink: #111111;
+	--calplugin-title: #111111;
+	--calplugin-bg: #ffffff;
+	--calplugin-title-size: 24px;
+	--calplugin-gap: 16px;
 	--calplugin-muted: #6b7280;
 	--calplugin-line: #ececec;
 	--calplugin-soft: #f6f6f6;
 	--calplugin-card: #ffffff;
 	--calplugin-radius: 16px;
 	box-sizing: border-box;
+	background: var(--calplugin-bg);
 	color: var(--calplugin-ink);
 	font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 	font-size: 15px;
@@ -42,11 +47,11 @@
 
 .calplugin-title {
 	margin: 0;
-	font-size: 24px;
+	font-size: var(--calplugin-title-size);
 	line-height: 1.25;
 	font-weight: 700;
 	letter-spacing: 0;
-	color: #111;
+	color: var(--calplugin-title);
 }
 
 .calplugin-toolbar {
@@ -131,6 +136,7 @@
 	background-size: 5px 5px, 5px 5px;
 	background-repeat: no-repeat;
 	padding-right: 28px;
+	border-radius: 999px;
 }
 
 .calplugin-filters {
@@ -138,6 +144,11 @@
 	flex-wrap: wrap;
 	gap: 8px;
 	padding: 0 0 16px;
+}
+
+.calplugin-filters.is-inline {
+	margin-left: auto;
+	padding: 0;
 }
 
 .calplugin-body {
@@ -166,7 +177,7 @@
 }
 
 .calplugin-day {
-	min-height: 118px;
+	min-height: 132px;
 	border-top: 1px solid var(--calplugin-line);
 	border-right: 1px solid var(--calplugin-line);
 	padding: 6px;
@@ -255,6 +266,7 @@
 	grid-template-columns: 76px repeat(7, minmax(0, 1fr));
 	border-top: 1px solid var(--calplugin-line);
 	overflow: visible;
+	position: relative;
 }
 
 .calplugin-week-head,
@@ -270,9 +282,11 @@
 	font-weight: 600;
 	color: #444;
 	display: flex;
-	flex-direction: column;
+	flex-direction: row;
 	align-items: center;
+	justify-content: center;
 	gap: 4px;
+	white-space: nowrap;
 }
 
 .calplugin-week-dom {
@@ -324,6 +338,10 @@
 	pointer-events: none;
 }
 
+.calplugin-now.is-continue::before {
+	display: none;
+}
+
 .calplugin-now::before {
 	content: "";
 	position: absolute;
@@ -333,6 +351,22 @@
 	height: 8px;
 	border-radius: 999px;
 	background: #111;
+}
+
+.calplugin-now-label {
+	position: absolute;
+	right: calc(100% + 10px);
+	top: -10px;
+	background: #111;
+	color: #fff;
+	border-radius: 4px;
+	padding: 1px 5px;
+	font-size: 11px;
+	white-space: nowrap;
+}
+
+.calplugin-dayview {
+	grid-template-columns: 76px minmax(0, 1fr);
 }
 
 .calplugin-timed {
@@ -368,7 +402,7 @@
 .calplugin-grid,
 .calplugin-masonry {
 	display: grid;
-	gap: 16px;
+	gap: var(--calplugin-gap);
 }
 
 .calplugin-grid {
@@ -379,12 +413,12 @@
 .calplugin-masonry {
 	display: block;
 	columns: 3;
-	column-gap: 16px;
+	column-gap: var(--calplugin-gap);
 }
 
 .calplugin-masonry .calplugin-card {
 	break-inside: avoid;
-	margin: 0 0 16px;
+	margin: 0 0 var(--calplugin-gap);
 	display: inline-block;
 	width: 100%;
 }
@@ -397,13 +431,14 @@
 }
 
 .calplugin-datebadge {
-	background: #f3f4f6;
-	border-radius: 12px;
+	background: transparent;
+	border-radius: 0;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	justify-content: center;
+	justify-content: flex-start;
 	min-height: 72px;
+	padding-top: 8px;
 	color: #111;
 }
 
@@ -426,16 +461,21 @@
 	border-radius: 16px;
 	background: var(--calplugin-accent);
 	color: #fff;
-	overflow: hidden;
+	overflow: visible;
 	cursor: pointer;
 }
 
 .calplugin-rowcard {
 	display: grid;
-	grid-template-columns: 64px minmax(0, 1fr) auto;
+	grid-template-columns: 64px minmax(0, 1fr);
 	gap: 12px;
 	align-items: start;
 	padding: 14px 16px;
+	overflow: hidden;
+}
+
+.calplugin-rowcard:not(:has(.calplugin-thumb)) {
+	grid-template-columns: minmax(0, 1fr);
 }
 
 .calplugin-thumb {
@@ -470,6 +510,32 @@
 	font-size: 13px;
 }
 
+.calplugin-clock {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin-top: 6px;
+}
+
+.calplugin-clock-icon {
+	width: 12px;
+	height: 12px;
+	border: 1.5px solid currentColor;
+	border-radius: 999px;
+	position: relative;
+	flex: 0 0 auto;
+}
+
+.calplugin-clock-icon::after {
+	content: "";
+	position: absolute;
+	left: 5px;
+	top: 2px;
+	width: 1.5px;
+	height: 4px;
+	background: currentColor;
+}
+
 .calplugin-excerpt {
 	margin-top: 8px;
 }
@@ -483,6 +549,7 @@
 }
 
 .calplugin-showmore {
+	display: inline-block;
 	border: 0;
 	background: transparent;
 	color: #fff;
@@ -490,6 +557,7 @@
 	font-size: 13px;
 	font-weight: 700;
 	padding: 0;
+	margin-top: 8px;
 	cursor: pointer;
 }
 
@@ -509,26 +577,35 @@
 
 .calplugin-card-media {
 	position: relative;
-	min-height: 168px;
+	min-height: 188px;
 	background: linear-gradient(135deg, #d7e6e4, #eef3f2);
+	border-radius: 16px 16px 0 0;
+	overflow: visible;
 }
 
 .calplugin-card-media img {
 	display: block;
 	width: 100%;
-	height: 168px;
+	height: 188px;
 	object-fit: cover;
+	border-radius: 16px 16px 0 0;
 }
 
+.calplugin-masonry .calplugin-card-media,
 .calplugin-masonry .calplugin-card-media img {
-	height: auto;
-	min-height: 140px;
-	max-height: 280px;
+	height: 100%;
+	min-height: 0;
+	max-height: none;
+}
+
+.calplugin-card-media.is-plain {
+	min-height: 72px;
+	background: transparent;
 }
 
 .calplugin-card-date {
 	position: absolute;
-	top: 12px;
+	top: -10px;
 	left: 12px;
 	background: #fff;
 	color: #111;
@@ -600,8 +677,130 @@
 .calplugin-dialog-media img {
 	display: block;
 	width: 100%;
-	max-height: 340px;
+	max-height: 380px;
 	object-fit: cover;
+}
+
+.calplugin-map {
+	margin: 8px 0 16px;
+	border-radius: 12px;
+	overflow: hidden;
+	background: #eceff3;
+	min-height: 220px;
+}
+
+.calplugin-map-frame {
+	display: block;
+	width: 100%;
+	height: 260px;
+	border: 0;
+}
+
+.calplugin-tilemap {
+	position: relative;
+	height: 240px;
+	overflow: hidden;
+	background: #e6eef2;
+}
+
+.calplugin-tilemap img {
+	position: absolute;
+	width: 256px;
+	height: 256px;
+	max-width: none;
+}
+
+.calplugin-tilepin {
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	width: 16px;
+	height: 16px;
+	margin: -16px 0 0 -8px;
+	background: #d23b3b;
+	border: 2px solid #fff;
+	border-radius: 999px 999px 999px 0;
+	transform: rotate(-45deg);
+	box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+
+.calplugin-tilecredit {
+	position: absolute;
+	right: 6px;
+	bottom: 4px;
+	background: rgba(255, 255, 255, 0.86);
+	color: #333;
+	font-size: 11px;
+	padding: 1px 4px;
+	text-decoration: none;
+}
+
+.calplugin-carousel,
+.calplugin-slider {
+	display: grid;
+	grid-template-columns: 36px minmax(0, 1fr) 36px;
+	gap: 8px;
+	align-items: center;
+}
+
+.calplugin-carousel-track {
+	display: flex;
+	gap: var(--calplugin-gap);
+	overflow: hidden;
+	padding-top: 12px;
+}
+
+.calplugin-carousel-track .calplugin-card {
+	flex: 0 0 calc((100% - (2 * var(--calplugin-gap))) / 3);
+}
+
+.calplugin-slide {
+	display: grid;
+	grid-template-columns: 64px minmax(220px, 0.9fr) minmax(240px, 1.1fr);
+	align-items: stretch;
+	min-height: 280px;
+	cursor: pointer;
+}
+
+.calplugin-slide-copy {
+	color: #fff;
+	padding: 28px 22px;
+	border-radius: 16px 0 0 16px;
+}
+
+.calplugin-slide-media {
+	background: #e8eeed;
+	border-radius: 0 16px 16px 0;
+	overflow: hidden;
+}
+
+.calplugin-slide-media img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	min-height: 280px;
+	object-fit: cover;
+}
+
+.calplugin-dots {
+	grid-column: 1 / -1;
+	display: flex;
+	justify-content: center;
+	gap: 6px;
+}
+
+.calplugin-dot {
+	width: 8px;
+	height: 8px;
+	border: 0;
+	border-radius: 999px;
+	background: #d0d0d0;
+	padding: 0;
+	cursor: pointer;
+}
+
+.calplugin-dot.is-active {
+	background: #111;
 }
 
 .calplugin-dialog-body {
@@ -722,8 +921,18 @@
 	}
 
 	.calplugin-grid,
-	.calplugin-facts {
+	.calplugin-facts,
+	.calplugin-slide {
 		grid-template-columns: 1fr;
+	}
+
+	.calplugin-carousel-track .calplugin-card {
+		flex-basis: 100%;
+	}
+
+	.calplugin-slide-copy,
+	.calplugin-slide-media {
+		border-radius: 16px;
 	}
 
 	.calplugin-masonry {
@@ -732,11 +941,6 @@
 
 	.calplugin-rowcard {
 		grid-template-columns: 52px minmax(0, 1fr);
-	}
-
-	.calplugin-rowcard .calplugin-cta {
-		grid-column: 1 / -1;
-		justify-self: start;
 	}
 
 	.calplugin-week {

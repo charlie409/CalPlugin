@@ -473,7 +473,7 @@ class CalPlugin_Admin {
 						<th><label for="default_view"><?php esc_html_e( 'Default view', 'calplugin' ); ?></label></th>
 						<td>
 							<select id="default_view" name="default_view">
-								<?php foreach ( array( 'month', 'week', 'list', 'grid', 'masonry' ) as $view ) : ?>
+								<?php foreach ( CalPlugin_Plugin::views() as $view ) : ?>
 									<option value="<?php echo esc_attr( $view ); ?>" <?php selected( $settings['default_view'], $view ); ?>><?php echo esc_html( ucfirst( $view ) ); ?></option>
 								<?php endforeach; ?>
 							</select>
@@ -515,12 +515,41 @@ class CalPlugin_Admin {
 							<label><input type="checkbox" name="show_view_switcher" value="1" <?php checked( ! empty( $settings['show_view_switcher'] ) ); ?> /> <?php esc_html_e( 'View switcher', 'calplugin' ); ?></label><br />
 							<label><input type="checkbox" name="show_search" value="1" <?php checked( ! empty( $settings['show_search'] ) ); ?> /> <?php esc_html_e( 'Search', 'calplugin' ); ?></label><br />
 							<label><input type="checkbox" name="show_filters" value="1" <?php checked( ! empty( $settings['show_filters'] ) ); ?> /> <?php esc_html_e( 'Filters', 'calplugin' ); ?></label><br />
+							<label><input type="checkbox" name="filter_type" value="1" <?php checked( ! empty( $settings['filter_type'] ) ); ?> /> <?php esc_html_e( 'Event type filter', 'calplugin' ); ?></label><br />
+							<label><input type="checkbox" name="filter_date" value="1" <?php checked( ! empty( $settings['filter_date'] ) ); ?> /> <?php esc_html_e( 'Date filter', 'calplugin' ); ?></label><br />
+							<label><input type="checkbox" name="filter_venue" value="1" <?php checked( ! empty( $settings['filter_venue'] ) ); ?> /> <?php esc_html_e( 'Venue filter', 'calplugin' ); ?></label><br />
+							<label><input type="checkbox" name="filter_host" value="1" <?php checked( ! empty( $settings['filter_host'] ) ); ?> /> <?php esc_html_e( 'Host filter', 'calplugin' ); ?></label><br />
 							<label><input type="checkbox" name="show_past" value="1" <?php checked( ! empty( $settings['show_past'] ) ); ?> /> <?php esc_html_e( 'Show past events', 'calplugin' ); ?></label><br />
 							<label><input type="checkbox" name="visitor_local_time" value="1" <?php checked( ! empty( $settings['visitor_local_time'] ) ); ?> /> <?php esc_html_e( 'Show times in the visitor’s time zone', 'calplugin' ); ?></label><br />
 							<label><input type="checkbox" name="enable_add_to_cal" value="1" <?php checked( ! empty( $settings['enable_add_to_cal'] ) ); ?> /> <?php esc_html_e( 'Add to calendar', 'calplugin' ); ?></label><br />
 							<label><input type="checkbox" name="enable_share" value="1" <?php checked( ! empty( $settings['enable_share'] ) ); ?> /> <?php esc_html_e( 'Share buttons', 'calplugin' ); ?></label><br />
 							<label><input type="checkbox" name="enable_schema" value="1" <?php checked( ! empty( $settings['enable_schema'] ) ); ?> /> <?php esc_html_e( 'Schema.org event markup', 'calplugin' ); ?></label>
 						</td>
+					</tr>
+					<tr>
+						<th><?php esc_html_e( 'Event elements', 'calplugin' ); ?></th>
+						<td>
+							<label><input type="checkbox" name="show_image" value="1" <?php checked( ! empty( $settings['show_image'] ) ); ?> /> <?php esc_html_e( 'Image', 'calplugin' ); ?></label><br />
+							<label><input type="checkbox" name="show_time" value="1" <?php checked( ! empty( $settings['show_time'] ) ); ?> /> <?php esc_html_e( 'Time', 'calplugin' ); ?></label><br />
+							<label><input type="checkbox" name="show_venue" value="1" <?php checked( ! empty( $settings['show_venue'] ) ); ?> /> <?php esc_html_e( 'Venue', 'calplugin' ); ?></label><br />
+							<label><input type="checkbox" name="show_type" value="1" <?php checked( ! empty( $settings['show_type'] ) ); ?> /> <?php esc_html_e( 'Event type', 'calplugin' ); ?></label><br />
+							<label><input type="checkbox" name="show_excerpt" value="1" <?php checked( ! empty( $settings['show_excerpt'] ) ); ?> /> <?php esc_html_e( 'Excerpt and Show More', 'calplugin' ); ?></label><br />
+							<label><input type="checkbox" name="show_map" value="1" <?php checked( ! empty( $settings['show_map'] ) ); ?> /> <?php esc_html_e( 'Map in the event popup', 'calplugin' ); ?></label>
+						</td>
+					</tr>
+					<tr>
+						<th><?php esc_html_e( 'Colors and spacing', 'calplugin' ); ?></th>
+						<td>
+							<label><?php esc_html_e( 'Background', 'calplugin' ); ?> <input type="color" name="background_color" value="<?php echo esc_attr( $settings['background_color'] ); ?>" /></label><br />
+							<label><?php esc_html_e( 'Title', 'calplugin' ); ?> <input type="color" name="title_color" value="<?php echo esc_attr( $settings['title_color'] ); ?>" /></label><br />
+							<label><?php esc_html_e( 'Text', 'calplugin' ); ?> <input type="color" name="text_color" value="<?php echo esc_attr( $settings['text_color'] ); ?>" /></label><br />
+							<label><?php esc_html_e( 'Title size', 'calplugin' ); ?> <input type="number" min="16" max="48" name="title_size" value="<?php echo esc_attr( (string) $settings['title_size'] ); ?>" /></label><br />
+							<label><?php esc_html_e( 'Space between events', 'calplugin' ); ?> <input type="number" min="8" max="48" name="event_spacing" value="<?php echo esc_attr( (string) $settings['event_spacing'] ); ?>" /></label>
+						</td>
+					</tr>
+					<tr>
+						<th><label for="custom_css"><?php esc_html_e( 'Custom CSS', 'calplugin' ); ?></label></th>
+						<td><textarea class="large-text code" rows="6" id="custom_css" name="custom_css"><?php echo esc_textarea( $settings['custom_css'] ); ?></textarea></td>
 					</tr>
 					<tr>
 						<th><label for="events_per_page"><?php esc_html_e( 'Events per page', 'calplugin' ); ?></label></th>
@@ -559,6 +588,10 @@ class CalPlugin_Admin {
 				<li><code>[calplugin view="week"]</code></li>
 				<li><code>[calplugin view="list"]</code></li>
 				<li><code>[calplugin view="grid"]</code></li>
+				<li><code>[calplugin view="masonry"]</code></li>
+				<li><code>[calplugin view="carousel"]</code></li>
+				<li><code>[calplugin view="slider"]</code></li>
+				<li><code>[calplugin view="day"]</code></li>
 				<li><code>[calplugin view="list" title="This season"]</code></li>
 			</ul>
 			<p><?php esc_html_e( 'Sample events are added the first time the plugin is activated, so the calendar is ready to preview.', 'calplugin' ); ?></p>
@@ -714,7 +747,7 @@ class CalPlugin_Admin {
 
 		$defaults = CalPlugin_Plugin::default_settings();
 		$view     = isset( $_POST['default_view'] ) ? sanitize_key( wp_unslash( $_POST['default_view'] ) ) : 'month';
-		if ( ! in_array( $view, array( 'month', 'week', 'list', 'grid', 'masonry' ), true ) ) {
+		if ( ! in_array( $view, CalPlugin_Plugin::views(), true ) ) {
 			$view = 'month';
 		}
 
@@ -734,6 +767,22 @@ class CalPlugin_Admin {
 			'show_view_switcher' => empty( $_POST['show_view_switcher'] ) ? 0 : 1,
 			'show_search'        => empty( $_POST['show_search'] ) ? 0 : 1,
 			'show_filters'       => empty( $_POST['show_filters'] ) ? 0 : 1,
+			'filter_type'        => empty( $_POST['filter_type'] ) ? 0 : 1,
+			'filter_date'        => empty( $_POST['filter_date'] ) ? 0 : 1,
+			'filter_venue'       => empty( $_POST['filter_venue'] ) ? 0 : 1,
+			'filter_host'        => empty( $_POST['filter_host'] ) ? 0 : 1,
+			'show_image'         => empty( $_POST['show_image'] ) ? 0 : 1,
+			'show_time'          => empty( $_POST['show_time'] ) ? 0 : 1,
+			'show_venue'         => empty( $_POST['show_venue'] ) ? 0 : 1,
+			'show_type'          => empty( $_POST['show_type'] ) ? 0 : 1,
+			'show_excerpt'       => empty( $_POST['show_excerpt'] ) ? 0 : 1,
+			'show_map'           => empty( $_POST['show_map'] ) ? 0 : 1,
+			'background_color'   => isset( $_POST['background_color'] ) ? CalPlugin_Plugin::sanitize_color( wp_unslash( $_POST['background_color'] ), '#ffffff' ) : $defaults['background_color'],
+			'title_color'        => isset( $_POST['title_color'] ) ? CalPlugin_Plugin::sanitize_color( wp_unslash( $_POST['title_color'] ), '#111111' ) : $defaults['title_color'],
+			'text_color'         => isset( $_POST['text_color'] ) ? CalPlugin_Plugin::sanitize_color( wp_unslash( $_POST['text_color'] ), '#111111' ) : $defaults['text_color'],
+			'title_size'         => isset( $_POST['title_size'] ) ? max( 16, min( 48, (int) $_POST['title_size'] ) ) : 24,
+			'event_spacing'      => isset( $_POST['event_spacing'] ) ? max( 8, min( 48, (int) $_POST['event_spacing'] ) ) : 16,
+			'custom_css'         => isset( $_POST['custom_css'] ) ? wp_strip_all_tags( wp_unslash( $_POST['custom_css'] ) ) : '',
 			'show_past'          => empty( $_POST['show_past'] ) ? 0 : 1,
 			'events_per_page'    => isset( $_POST['events_per_page'] ) ? max( 1, min( 48, (int) $_POST['events_per_page'] ) ) : 8,
 			'empty_message'      => isset( $_POST['empty_message'] ) ? sanitize_text_field( wp_unslash( $_POST['empty_message'] ) ) : $defaults['empty_message'],

@@ -123,7 +123,7 @@ class CalPlugin_Frontend {
 
 		$settings = CalPlugin_Plugin::settings();
 		$view     = isset( $atts['view'] ) ? sanitize_key( $atts['view'] ) : '';
-		if ( ! in_array( $view, array( 'month', 'week', 'list', 'grid', 'masonry' ), true ) ) {
+		if ( ! in_array( $view, CalPlugin_Plugin::views(), true ) ) {
 			$view = $settings['default_view'];
 		}
 		$title = isset( $atts['title'] ) && '' !== $atts['title'] ? sanitize_text_field( $atts['title'] ) : $settings['widget_title'];
@@ -138,6 +138,10 @@ class CalPlugin_Frontend {
 		echo self::noscript_list();
 		echo '</div>';
 		echo '</div>';
+
+		if ( ! empty( $settings['custom_css'] ) ) {
+			echo '<style id="calplugin-custom-css">' . wp_strip_all_tags( $settings['custom_css'] ) . '</style>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		}
 
 		if ( ! empty( $settings['enable_schema'] ) ) {
 			echo self::schema_script(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
@@ -168,6 +172,23 @@ class CalPlugin_Frontend {
 			'showSwitcher'=> ! empty( $settings['show_view_switcher'] ),
 			'showSearch'  => ! empty( $settings['show_search'] ),
 			'showFilters' => ! empty( $settings['show_filters'] ),
+			'filterType'  => ! empty( $settings['filter_type'] ),
+			'filterDate'  => ! empty( $settings['filter_date'] ),
+			'filterVenue' => ! empty( $settings['filter_venue'] ),
+			'filterHost'  => ! empty( $settings['filter_host'] ),
+			'showImage'   => ! empty( $settings['show_image'] ),
+			'showTime'    => ! empty( $settings['show_time'] ),
+			'showVenue'   => ! empty( $settings['show_venue'] ),
+			'showEventType' => ! empty( $settings['show_type'] ),
+			'showExcerpt' => ! empty( $settings['show_excerpt'] ),
+			'showMap'     => ! empty( $settings['show_map'] ),
+			'background'  => $settings['background_color'],
+			'titleColor'  => $settings['title_color'],
+			'textColor'   => $settings['text_color'],
+			'titleSize'   => (int) $settings['title_size'],
+			'spacing'     => (int) $settings['event_spacing'],
+			'customCss'   => $settings['custom_css'],
+			'geocodeUrl'  => esc_url_raw( rest_url( 'calplugin/v1/geocode' ) ),
 			'showPast'    => ! empty( $settings['show_past'] ),
 			'perPage'     => (int) $settings['events_per_page'],
 			'emptyMessage'=> $settings['empty_message'],
@@ -183,6 +204,9 @@ class CalPlugin_Frontend {
 				'list'        => __( 'List', 'calplugin' ),
 				'grid'        => __( 'Grid', 'calplugin' ),
 				'masonry'     => __( 'Masonry', 'calplugin' ),
+				'carousel'    => __( 'Carousel', 'calplugin' ),
+				'slider'      => __( 'Slider', 'calplugin' ),
+				'day'         => __( 'Day', 'calplugin' ),
 				'today'       => __( 'Today', 'calplugin' ),
 				'search'      => __( 'Search events', 'calplugin' ),
 				'date'        => __( 'Date', 'calplugin' ),
@@ -195,7 +219,7 @@ class CalPlugin_Frontend {
 				'thisWeek'    => __( 'This week', 'calplugin' ),
 				'thisMonth'   => __( 'This month', 'calplugin' ),
 				'nextMonth'   => __( 'Next month', 'calplugin' ),
-				'eventType'   => __( 'Event type', 'calplugin' ),
+				'eventType'   => __( 'Event Type', 'calplugin' ),
 				'location'    => __( 'Location', 'calplugin' ),
 				'host'        => __( 'Host', 'calplugin' ),
 				'allTypes'    => __( 'All types', 'calplugin' ),
@@ -205,12 +229,12 @@ class CalPlugin_Frontend {
 				'more'        => __( 'more', 'calplugin' ),
 				'when'        => __( 'When', 'calplugin' ),
 				'where'       => __( 'Where', 'calplugin' ),
-				'directions'  => __( 'Get directions', 'calplugin' ),
-				'addCalendar' => __( 'Add to calendar', 'calplugin' ),
+				'directions'  => __( 'Get Directions', 'calplugin' ),
+				'addCalendar' => __( 'Add to Calendar', 'calplugin' ),
 				'google'      => __( 'Google Calendar', 'calplugin' ),
 				'ics'         => __( 'Download .ics', 'calplugin' ),
 				'shareLabel'  => __( 'Share', 'calplugin' ),
-				'copyLink'    => __( 'Copy link', 'calplugin' ),
+				'copyLink'    => __( 'Copy Link', 'calplugin' ),
 				'copied'      => __( 'Link copied', 'calplugin' ),
 				'email'       => __( 'Invite via Email', 'calplugin' ),
 				'close'       => __( 'Close', 'calplugin' ),
@@ -259,6 +283,84 @@ class CalPlugin_Frontend {
 				'permission_callback' => '__return_true',
 			)
 		);
+		register_rest_route(
+			'calplugin/v1',
+			'/geocode',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( __CLASS__, 'rest_geocode' ),
+				'permission_callback' => '__return_true',
+				'args'                => array(
+					'q' => array(
+						'required' => true,
+						'type'     => 'string',
+					),
+				),
+			)
+		);
+	}
+
+	/**
+	 * Look up a venue with OpenStreetMap so the popup can show a map.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function rest_geocode( $request ) {
+		$query = sanitize_text_field( (string) $request->get_param( 'q' ) );
+		if ( '' === $query ) {
+			return new WP_Error( 'calplugin_geocode', 'Missing location.', array( 'status' => 400 ) );
+		}
+
+		$cache_key = 'calplugin_geo_' . md5( strtolower( $query ) );
+		$cached    = get_transient( $cache_key );
+		if ( is_array( $cached ) ) {
+			return rest_ensure_response( $cached );
+		}
+
+		$candidates = array( $query );
+		if ( false !== strpos( $query, ',' ) ) {
+			$parts = array_map( 'trim', explode( ',', $query ) );
+			if ( count( $parts ) > 1 ) {
+				$candidates[] = implode( ', ', array_slice( $parts, 1 ) );
+				$candidates[] = end( $parts );
+			}
+		}
+
+		$rows = array();
+		foreach ( array_unique( $candidates ) as $candidate ) {
+			if ( '' === $candidate ) {
+				continue;
+			}
+			$url      = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' . rawurlencode( $candidate );
+			$response = wp_remote_get(
+				$url,
+				array(
+					'timeout' => 8,
+					'headers' => array(
+						'User-Agent' => 'CalPlugin/' . CALPLUGIN_VERSION . ' (' . home_url( '/' ) . ')',
+					),
+				)
+			);
+			if ( is_wp_error( $response ) ) {
+				return $response;
+			}
+			$found = json_decode( wp_remote_retrieve_body( $response ), true );
+			if ( is_array( $found ) && ! empty( $found[0]['lat'] ) && ! empty( $found[0]['lon'] ) ) {
+				$rows = $found;
+				break;
+			}
+		}
+		if ( empty( $rows[0]['lat'] ) || empty( $rows[0]['lon'] ) ) {
+			return new WP_Error( 'calplugin_geocode', 'Location not found.', array( 'status' => 404 ) );
+		}
+
+		$result = array(
+			'lat' => (float) $rows[0]['lat'],
+			'lon' => (float) $rows[0]['lon'],
+		);
+		set_transient( $cache_key, $result, WEEK_IN_SECONDS );
+		return rest_ensure_response( $result );
 	}
 
 	/**

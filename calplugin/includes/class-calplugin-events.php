@@ -76,6 +76,8 @@ class CalPlugin_Events {
 			'tags',
 			'repeat',
 			'repeat_until',
+			'lat',
+			'lon',
 		);
 	}
 
@@ -153,6 +155,8 @@ class CalPlugin_Events {
 			'image_id'     => $image_id,
 			'image'        => $image_url ? $image_url : '',
 			'thumb'        => $thumb_url ? $thumb_url : '',
+			'lat'          => (string) self::get_meta( $post_id, 'lat' ),
+			'lon'          => (string) self::get_meta( $post_id, 'lon' ),
 		);
 	}
 
@@ -368,6 +372,8 @@ class CalPlugin_Events {
 			'type'          => $event['type'],
 			'image'         => $event['image'],
 			'thumb'         => $event['thumb'],
+			'lat'           => isset( $event['lat'] ) && '' !== $event['lat'] ? (float) $event['lat'] : null,
+			'lon'           => isset( $event['lon'] ) && '' !== $event['lon'] ? (float) $event['lon'] : null,
 			'icsUrl'        => self::ics_url( $event['id'], $event['start'] ),
 		);
 	}
@@ -720,7 +726,7 @@ class CalPlugin_Events {
 			),
 			array(
 				'title'       => 'Neighborhood meetup',
-				'description' => 'An informal evening for neighbors to share plans for the new year. Doors open fifteen minutes early.',
+				'description' => 'An informal evening for neighbors to share plans for the new year. Doors open fifteen minutes early. Bring a neighbor, a dish to share, and any ideas for the months ahead.',
 				'start_date'  => $day( 1 ),
 				'end_date'    => $day( 1 ),
 				'start_time'  => '18:30',
@@ -834,7 +840,7 @@ class CalPlugin_Events {
 	 * Replace old solid-color sample covers with the bundled illustrations.
 	 */
 	public static function maybe_refresh_sample_images() {
-		if ( '2' === (string) get_option( 'calplugin_sample_art' ) ) {
+		if ( '3' === (string) get_option( 'calplugin_sample_art' ) ) {
 			return;
 		}
 		if ( ! get_option( 'calplugin_seeded' ) ) {
@@ -850,6 +856,7 @@ class CalPlugin_Events {
 			'Lunchtime talk: local history',
 			'Evening choir rehearsal',
 			'Year-end open house',
+			'Harbor lantern walk',
 		);
 
 		foreach ( $titles as $title ) {
@@ -865,13 +872,103 @@ class CalPlugin_Events {
 			if ( ! $posts ) {
 				continue;
 			}
+			if ( get_post_thumbnail_id( (int) $posts[0] ) && '2' === (string) get_option( 'calplugin_sample_art' ) ) {
+				continue;
+			}
 			$image_id = self::attach_sample_image( $title );
 			if ( $image_id ) {
 				set_post_thumbnail( (int) $posts[0], $image_id );
 			}
 		}
 
-		update_option( 'calplugin_sample_art', 2 );
+		update_option( 'calplugin_sample_art', 3 );
+	}
+
+	/**
+	 * Give bundled sample venues map coordinates so the popup can show a map.
+	 */
+	public static function maybe_sample_coordinates() {
+		if ( '1' === (string) get_option( 'calplugin_sample_geo' ) ) {
+			return;
+		}
+		if ( ! get_option( 'calplugin_seeded' ) ) {
+			return;
+		}
+
+		$places = array(
+			'Community hall, 4 River Road'   => array( 51.4545, -2.5879 ),
+			'St Anne’s Hall'                 => array( 51.4612, -2.6021 ),
+			'Assembly Rooms, 12 King Street' => array( 51.4568, -2.5964 ),
+			'Print room, 9 Chapel Lane'      => array( 51.4491, -2.5912 ),
+			'Arts Quarter'                   => array( 51.4520, -2.5988 ),
+			'Library gallery'                => array( 51.4584, -2.6045 ),
+			'Studio 2, 18 Market Street'     => array( 51.4533, -2.5926 ),
+			'Harbor steps'                   => array( 51.4476, -2.5991 ),
+		);
+
+		$posts = get_posts(
+			array(
+				'post_type'      => self::POST_TYPE,
+				'post_status'    => 'any',
+				'posts_per_page' => -1,
+				'fields'         => 'ids',
+			)
+		);
+		foreach ( $posts as $post_id ) {
+			$location = (string) self::get_meta( (int) $post_id, 'location' );
+			if ( isset( $places[ $location ] ) && '' === (string) self::get_meta( (int) $post_id, 'lat' ) ) {
+				update_post_meta( (int) $post_id, '_calplugin_lat', (string) $places[ $location ][0] );
+				update_post_meta( (int) $post_id, '_calplugin_lon', (string) $places[ $location ][1] );
+			}
+		}
+
+		update_option( 'calplugin_sample_geo', '1' );
+	}
+
+	/**
+	 * Lengthen short sample descriptions so cards can show an excerpt and Show More.
+	 */
+	public static function maybe_lengthen_sample_copy() {
+		if ( '1' === (string) get_option( 'calplugin_sample_copy' ) ) {
+			return;
+		}
+
+		$copy = array(
+			'Neighborhood meetup'            => 'An informal evening for neighbors to share plans for the new year. Doors open fifteen minutes early. Bring a neighbor, a dish to share, and any ideas for the months ahead.',
+			'Evening choir rehearsal'        => 'Open rehearsal for returning singers. New members can watch from the gallery. Scores are provided, and the evening ends with tea in the hall.',
+			'Winter lights concert'          => 'An evening program of seasonal music. Seating is unreserved. Arrive a little early if you would like a seat near the front of the hall.',
+			'Weekend poster workshop'        => 'Learn a simple print process and leave with a finished poster. All levels are welcome. Aprons and ink are provided, and finished prints can dry overnight.',
+			'Morning studio class'           => 'A small-group session covering the week’s practice. Bring a notebook; materials are provided. The class starts with a short warm-up and ends with questions.',
+			'Harbor lantern walk'            => 'An evening walk to see the winter lanterns. Meet at the harbor steps, wear warm layers, and stay with the group until the walk returns to the start.',
+			'Open studios weekend'           => 'Artists open their studios across the quarter. Drop in at any time during the weekend. A printed map is available at the first studio on the route.',
+			'Lunchtime talk: local history'  => 'A short talk on the streets around the market, followed by questions. Seats are limited, so arrive a few minutes before the talk begins.',
+			'Year-end open house'            => 'A look back at the season, with light refreshments. Visitors can see recent work and speak with the people who made it.',
+		);
+
+		foreach ( $copy as $title => $description ) {
+			$posts = get_posts(
+				array(
+					'post_type'      => self::POST_TYPE,
+					'post_status'    => 'any',
+					'title'          => $title,
+					'posts_per_page' => 1,
+				)
+			);
+			if ( ! $posts ) {
+				continue;
+			}
+			$current = wp_strip_all_tags( $posts[0]->post_content );
+			if ( strlen( $current ) < 120 ) {
+				wp_update_post(
+					array(
+						'ID'           => (int) $posts[0]->ID,
+						'post_content' => $description,
+					)
+				);
+			}
+		}
+
+		update_option( 'calplugin_sample_copy', '1' );
 	}
 
 	/**

@@ -39,3 +39,7 @@ if ( ! is_wp_error( $calplugin_terms ) ) {
 delete_option( 'calplugin_settings' );
 delete_option( 'calplugin_seeded' );
 delete_option( 'calplugin_version' );
+delete_option( 'calplugin_public_defaults' );
+delete_option( 'calplugin_sample_art' );
+delete_option( 'calplugin_sample_geo' );
+delete_option( 'calplugin_sample_copy' );
