@@ -50,14 +50,14 @@ class CalPlugin_Admin {
 			26
 		);
 		add_submenu_page( 'calplugin', __( 'Events', 'calplugin' ), __( 'Events', 'calplugin' ), 'edit_posts', 'calplugin', array( __CLASS__, 'render_events' ) );
-		add_submenu_page( 'calplugin', __( 'Calendars', 'calplugin' ), __( 'Calendars', 'calplugin' ), 'manage_options', 'calplugin-calendars', array( __CLASS__, 'render_calendars' ) );
 		add_submenu_page( 'calplugin', __( 'Add event', 'calplugin' ), __( 'Add event', 'calplugin' ), 'edit_posts', 'calplugin-event', array( __CLASS__, 'render_event_editor' ) );
+		add_submenu_page( 'calplugin', __( 'Calendars', 'calplugin' ), __( 'Calendars', 'calplugin' ), 'manage_options', 'calplugin-calendars', array( __CLASS__, 'render_calendars' ) );
+		add_submenu_page( 'calplugin', __( 'Settings', 'calplugin' ), __( 'Settings', 'calplugin' ), 'manage_options', 'calplugin-settings', array( __CLASS__, 'render_settings' ) );
+		add_submenu_page( 'calplugin', __( 'Embed', 'calplugin' ), __( 'Publish', 'calplugin' ), 'edit_posts', 'calplugin-embed', array( __CLASS__, 'render_embed' ) );
+		add_submenu_page( 'calplugin', __( 'Import', 'calplugin' ), __( 'Import', 'calplugin' ), 'edit_posts', 'calplugin-import', array( __CLASS__, 'render_import' ) );
 		add_submenu_page( 'calplugin', __( 'Event types', 'calplugin' ), __( 'Event types', 'calplugin' ), 'edit_posts', 'calplugin-types', array( __CLASS__, 'render_types' ) );
 		add_submenu_page( 'calplugin', __( 'Venues', 'calplugin' ), __( 'Venues', 'calplugin' ), 'edit_posts', 'calplugin-venues', array( __CLASS__, 'render_venues' ) );
 		add_submenu_page( 'calplugin', __( 'Hosts', 'calplugin' ), __( 'Hosts', 'calplugin' ), 'edit_posts', 'calplugin-hosts', array( __CLASS__, 'render_hosts' ) );
-		add_submenu_page( 'calplugin', __( 'Import', 'calplugin' ), __( 'Import', 'calplugin' ), 'edit_posts', 'calplugin-import', array( __CLASS__, 'render_import' ) );
-		add_submenu_page( 'calplugin', __( 'Settings', 'calplugin' ), __( 'Settings', 'calplugin' ), 'manage_options', 'calplugin-settings', array( __CLASS__, 'render_settings' ) );
-		add_submenu_page( 'calplugin', __( 'Embed', 'calplugin' ), __( 'Embed', 'calplugin' ), 'edit_posts', 'calplugin-embed', array( __CLASS__, 'render_embed' ) );
 	}
 
 	/**
@@ -92,6 +92,105 @@ class CalPlugin_Admin {
 				'useImage'    => __( 'Use this image', 'calplugin' ),
 			)
 		);
+	}
+
+	/**
+	 * Start panel: which calendar, its shortcode, and the next step.
+	 *
+	 * @param string $calendar_id Calendar id, or empty for the default calendar.
+	 * @param string $current Current screen key.
+	 */
+	private static function render_start( $calendar_id, $current ) {
+		$calendar_id = CalPlugin_Calendars::resolve( $calendar_id );
+		$calendar    = CalPlugin_Calendars::get( $calendar_id );
+		$name        = $calendar ? $calendar['name'] : __( 'Calendar', 'calplugin' );
+		$input_id    = 'calplugin-start-shortcode-' . $calendar_id;
+		?>
+		<div class="calplugin-start">
+			<div>
+				<p class="calplugin-kicker"><?php esc_html_e( 'You are working on', 'calplugin' ); ?></p>
+				<h2><?php echo esc_html( $name ); ?></h2>
+				<p class="calplugin-help"><?php esc_html_e( 'Copy this shortcode onto a page, or add the Event Calendar block and choose this calendar.', 'calplugin' ); ?></p>
+				<?php self::render_shortcode_field( $calendar_id, $input_id ); ?>
+			</div>
+			<div>
+				<p class="calplugin-kicker"><?php esc_html_e( 'Next step', 'calplugin' ); ?></p>
+				<div class="calplugin-steps">
+					<?php if ( 'events' !== $current ) : ?>
+						<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=calplugin&calendar=' . rawurlencode( $calendar_id ) ) ); ?>"><?php esc_html_e( 'See events', 'calplugin' ); ?></a>
+					<?php endif; ?>
+					<a class="button button-primary" href="<?php echo esc_url( admin_url( 'admin.php?page=calplugin-event&calendar=' . rawurlencode( $calendar_id ) ) ); ?>"><?php esc_html_e( 'Add an event', 'calplugin' ); ?></a>
+					<?php if ( current_user_can( 'manage_options' ) && 'settings' !== $current ) : ?>
+						<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=calplugin-settings&calendar=' . rawurlencode( $calendar_id ) ) ); ?>"><?php esc_html_e( 'Change the look', 'calplugin' ); ?></a>
+					<?php endif; ?>
+					<?php if ( 'embed' !== $current ) : ?>
+						<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=calplugin-embed' ) ); ?>"><?php esc_html_e( 'Publish', 'calplugin' ); ?></a>
+					<?php endif; ?>
+				</div>
+			</div>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Calendar picker used on the main screens.
+	 *
+	 * @param string $calendar_id Selected calendar id.
+	 * @param string $page Admin page slug.
+	 */
+	private static function render_calendar_switch( $calendar_id, $page, $allow_all = false ) {
+		$calendars = CalPlugin_Calendars::all();
+		if ( count( $calendars ) < 2 ) {
+			return;
+		}
+		?>
+		<p class="calplugin-calendar-switch">
+			<span><?php esc_html_e( 'Calendar', 'calplugin' ); ?></span>
+			<?php if ( $allow_all ) : ?>
+				<a class="button <?php echo '' === (string) $calendar_id ? 'button-primary' : ''; ?>" href="<?php echo esc_url( admin_url( 'admin.php?page=' . $page ) ); ?>"><?php esc_html_e( 'All calendars', 'calplugin' ); ?></a>
+			<?php endif; ?>
+			<?php foreach ( $calendars as $item ) : ?>
+				<a class="button <?php echo (string) $item['id'] === (string) $calendar_id ? 'button-primary' : ''; ?>" href="<?php echo esc_url( admin_url( 'admin.php?page=' . $page . '&calendar=' . rawurlencode( (string) $item['id'] ) ) ); ?>"><?php echo esc_html( $item['name'] ); ?></a>
+			<?php endforeach; ?>
+		</p>
+		<?php
+	}
+
+	/**
+	 * Shortcode field with a copy button.
+	 *
+	 * @param string $calendar_id Calendar id.
+	 * @param string $input_id Input id.
+	 */
+	private static function render_shortcode_field( $calendar_id, $input_id ) {
+		?>
+		<p class="calplugin-shortcode">
+			<input type="text" readonly id="<?php echo esc_attr( $input_id ); ?>" value="<?php echo esc_attr( CalPlugin_Calendars::shortcode( $calendar_id ) ); ?>" />
+			<button type="button" class="button" data-calplugin-copy="<?php echo esc_attr( $input_id ); ?>" data-copied="<?php esc_attr_e( 'Copied', 'calplugin' ); ?>"><?php esc_html_e( 'Copy shortcode', 'calplugin' ); ?></button>
+		</p>
+		<?php
+	}
+
+	/**
+	 * Settings checkbox with an optional short help line.
+	 *
+	 * @param string $name Field name.
+	 * @param array  $settings Settings.
+	 * @param string $label Label.
+	 * @param string $help Help text.
+	 */
+	private static function render_toggle( $name, $settings, $label, $help = '' ) {
+		?>
+		<label class="calplugin-toggle">
+			<input type="checkbox" name="<?php echo esc_attr( $name ); ?>" value="1" <?php checked( ! empty( $settings[ $name ] ) ); ?> />
+			<span>
+				<?php echo esc_html( $label ); ?>
+				<?php if ( $help ) : ?>
+					<small><?php echo esc_html( $help ); ?></small>
+				<?php endif; ?>
+			</span>
+		</label>
+		<?php
 	}
 
 	/**
@@ -139,12 +238,19 @@ class CalPlugin_Admin {
 		}
 
 		$notice = isset( $_GET['calplugin_notice'] ) ? sanitize_key( wp_unslash( $_GET['calplugin_notice'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$focus  = $calendar ? CalPlugin_Calendars::resolve( $calendar ) : CalPlugin_Calendars::default_id();
 		?>
 		<div class="wrap calplugin-admin">
 			<h1 class="wp-heading-inline"><?php esc_html_e( 'Events', 'calplugin' ); ?></h1>
 			<a href="<?php echo esc_url( admin_url( 'admin.php?page=calplugin-event' . ( $calendar ? '&calendar=' . rawurlencode( $calendar ) : '' ) ) ); ?>" class="page-title-action"><?php esc_html_e( 'Add event', 'calplugin' ); ?></a>
 			<hr class="wp-header-end" />
+			<p class="calplugin-lead"><?php esc_html_e( 'Add the events people should see, then publish the calendar on a page.', 'calplugin' ); ?></p>
 			<?php self::notice( $notice ); ?>
+			<?php self::render_calendar_switch( $calendar ? $focus : '', 'calplugin', true ); ?>
+			<?php self::render_start( $focus, 'events' ); ?>
+			<?php if ( ! $calendar && count( $calendars ) > 1 ) : ?>
+				<p class="calplugin-help"><?php esc_html_e( 'The shortcode above is for the default calendar. Choose another calendar to see its shortcode and events.', 'calplugin' ); ?></p>
+			<?php endif; ?>
 			<nav class="nav-tab-wrapper">
 				<?php
 				$tabs = array(
@@ -167,15 +273,9 @@ class CalPlugin_Admin {
 			<form method="get" class="calplugin-search">
 				<input type="hidden" name="page" value="calplugin" />
 				<input type="hidden" name="tab" value="<?php echo esc_attr( $tab ); ?>" />
-				<p class="calplugin-calendar-switch">
-					<label for="calplugin-calendar-filter"><?php esc_html_e( 'Calendar', 'calplugin' ); ?></label>
-					<select id="calplugin-calendar-filter" name="calendar" onchange="this.form.submit()">
-						<option value=""><?php esc_html_e( 'All calendars', 'calplugin' ); ?></option>
-						<?php foreach ( $calendars as $item ) : ?>
-							<option value="<?php echo esc_attr( (string) $item['id'] ); ?>" <?php selected( (string) $calendar, (string) $item['id'] ); ?>><?php echo esc_html( $item['name'] ); ?></option>
-						<?php endforeach; ?>
-					</select>
-				</p>
+				<?php if ( $calendar ) : ?>
+					<input type="hidden" name="calendar" value="<?php echo esc_attr( (string) $calendar ); ?>" />
+				<?php endif; ?>
 				<p class="search-box">
 					<label class="screen-reader-text" for="calplugin-event-search"><?php esc_html_e( 'Search events', 'calplugin' ); ?></label>
 					<input type="search" id="calplugin-event-search" name="s" value="<?php echo esc_attr( $search ); ?>" />
@@ -276,6 +376,7 @@ class CalPlugin_Admin {
 		?>
 		<div class="wrap calplugin-admin">
 			<h1><?php echo $event['id'] ? esc_html__( 'Edit event', 'calplugin' ) : esc_html__( 'Add event', 'calplugin' ); ?></h1>
+			<p class="calplugin-lead"><?php esc_html_e( 'Choose the calendar this event belongs to, then fill in the date and place. Save when you are done.', 'calplugin' ); ?></p>
 			<?php self::notice( $notice ); ?>
 			<?php if ( $error ) : ?>
 				<div class="notice notice-error"><p><?php echo esc_html( $error ); ?></p></div>
@@ -284,6 +385,14 @@ class CalPlugin_Admin {
 				<input type="hidden" name="action" value="calplugin_save_event" />
 				<input type="hidden" name="event_id" value="<?php echo esc_attr( (string) $event['id'] ); ?>" />
 				<?php wp_nonce_field( 'calplugin_save_event' ); ?>
+				<label class="calplugin-field calplugin-event-calendar">
+					<span><?php esc_html_e( 'Show this event on', 'calplugin' ); ?></span>
+					<select name="calendar_id">
+						<?php foreach ( $calendars as $item ) : ?>
+							<option value="<?php echo esc_attr( (string) $item['id'] ); ?>" <?php selected( (string) $event['calendar_id'], (string) $item['id'] ); ?>><?php echo esc_html( $item['name'] ); ?></option>
+						<?php endforeach; ?>
+					</select>
+				</label>
 
 				<div class="calplugin-grid">
 					<div class="calplugin-main">
@@ -344,14 +453,6 @@ class CalPlugin_Admin {
 						</div>
 					</div>
 					<div class="calplugin-side">
-						<label>
-							<span><?php esc_html_e( 'Calendar', 'calplugin' ); ?></span>
-							<select name="calendar_id">
-								<?php foreach ( $calendars as $item ) : ?>
-									<option value="<?php echo esc_attr( (string) $item['id'] ); ?>" <?php selected( (string) $event['calendar_id'], (string) $item['id'] ); ?>><?php echo esc_html( $item['name'] ); ?></option>
-								<?php endforeach; ?>
-							</select>
-						</label>
 						<label>
 							<span><?php esc_html_e( 'Venue', 'calplugin' ); ?></span>
 							<input type="text" name="location" list="calplugin-venue-list" value="<?php echo esc_attr( $event['location'] ); ?>" />
@@ -435,7 +536,10 @@ class CalPlugin_Admin {
 						</label>
 					</div>
 				</div>
-				<?php submit_button( $event['id'] ? __( 'Update event', 'calplugin' ) : __( 'Create event', 'calplugin' ) ); ?>
+				<div class="calplugin-savebar">
+					<?php submit_button( $event['id'] ? __( 'Update event', 'calplugin' ) : __( 'Create event', 'calplugin' ), 'primary', 'submit', false ); ?>
+					<span class="calplugin-help"><?php esc_html_e( 'The event appears on the calendar you chose above.', 'calplugin' ); ?></span>
+				</div>
 			</form>
 		</div>
 		<?php
@@ -460,6 +564,7 @@ class CalPlugin_Admin {
 		?>
 		<div class="wrap calplugin-admin">
 			<h1><?php esc_html_e( 'Event types', 'calplugin' ); ?></h1>
+			<p class="calplugin-lead"><?php esc_html_e( 'Types group events and give them a color. Visitors can filter by type when that filter is on.', 'calplugin' ); ?></p>
 			<?php self::notice( $notice ); ?>
 			<div class="calplugin-grid">
 				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="calplugin-side">
@@ -507,293 +612,338 @@ class CalPlugin_Admin {
 		<?php
 	}
 
-	/**
-	 * Settings screen.
-	 */
 	public static function render_settings() {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_die( esc_html__( 'You cannot change calendar settings.', 'calplugin' ) );
 		}
 		$calendar_id = isset( $_GET['calendar'] ) ? CalPlugin_Calendars::resolve( sanitize_text_field( wp_unslash( $_GET['calendar'] ) ) ) : CalPlugin_Calendars::default_id(); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$settings    = CalPlugin_Plugin::settings( $calendar_id );
-		$calendars   = CalPlugin_Calendars::all();
 		$notice      = isset( $_GET['calplugin_notice'] ) ? sanitize_key( wp_unslash( $_GET['calplugin_notice'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$sections    = array(
+			'title'    => __( 'Title', 'calplugin' ),
+			'visitors' => __( 'What visitors see', 'calplugin' ),
+			'layout'   => __( 'Layout', 'calplugin' ),
+			'dates'    => __( 'Dates and times', 'calplugin' ),
+			'cards'    => __( 'Event cards', 'calplugin' ),
+			'look'     => __( 'Look', 'calplugin' ),
+			'popup'    => __( 'Event popup', 'calplugin' ),
+			'carousel' => __( 'Carousel and slider', 'calplugin' ),
+			'language' => __( 'Language', 'calplugin' ),
+			'advanced' => __( 'Advanced', 'calplugin' ),
+		);
 		?>
 		<div class="wrap calplugin-admin">
 			<h1><?php esc_html_e( 'Calendar settings', 'calplugin' ); ?></h1>
+			<p class="calplugin-lead"><?php esc_html_e( 'Change how this calendar looks. Save when you are done. Other calendars keep their own settings.', 'calplugin' ); ?></p>
 			<?php self::notice( $notice ); ?>
-			<p class="calplugin-calendar-switch">
-				<?php esc_html_e( 'Editing', 'calplugin' ); ?>
-				<?php foreach ( $calendars as $item ) : ?>
-					<a href="<?php echo esc_url( admin_url( 'admin.php?page=calplugin-settings&calendar=' . rawurlencode( (string) $item['id'] ) ) ); ?>" class="button <?php echo (string) $item['id'] === (string) $calendar_id ? 'button-primary' : ''; ?>"><?php echo esc_html( $item['name'] ); ?></a>
-				<?php endforeach; ?>
-			</p>
-			<p><?php esc_html_e( 'Paste this shortcode on a page to publish this calendar.', 'calplugin' ); ?></p>
-			<p class="calplugin-shortcode">
-				<input type="text" readonly id="calplugin-settings-shortcode" value="<?php echo esc_attr( CalPlugin_Calendars::shortcode( $calendar_id ) ); ?>" />
-				<button type="button" class="button" data-calplugin-copy="calplugin-settings-shortcode" data-copied="<?php esc_attr_e( 'Copied', 'calplugin' ); ?>"><?php esc_html_e( 'Copy shortcode', 'calplugin' ); ?></button>
-			</p>
+			<?php self::render_calendar_switch( $calendar_id, 'calplugin-settings' ); ?>
+			<?php self::render_start( $calendar_id, 'settings' ); ?>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="calplugin-form calplugin-settings">
 				<input type="hidden" name="action" value="calplugin_save_settings" />
 				<input type="hidden" name="calendar_id" value="<?php echo esc_attr( (string) $calendar_id ); ?>" />
 				<?php wp_nonce_field( 'calplugin_save_settings' ); ?>
-				<table class="form-table" role="presentation">
-					<tr>
-						<th><label for="widget_title"><?php esc_html_e( 'Widget title', 'calplugin' ); ?></label></th>
-						<td>
-							<input class="regular-text" type="text" id="widget_title" name="widget_title" value="<?php echo esc_attr( $settings['widget_title'] ); ?>" />
-							<label><input type="checkbox" name="show_title" value="1" <?php checked( ! empty( $settings['show_title'] ) ); ?> /> <?php esc_html_e( 'Show the title', 'calplugin' ); ?></label>
-							<p><input class="large-text" type="text" name="widget_caption" value="<?php echo esc_attr( $settings['widget_caption'] ); ?>" placeholder="<?php esc_attr_e( 'Caption', 'calplugin' ); ?>" /></p>
-							<label><input type="checkbox" name="show_caption" value="1" <?php checked( ! empty( $settings['show_caption'] ) ); ?> /> <?php esc_html_e( 'Show the caption', 'calplugin' ); ?></label>
-						</td>
-					</tr>
-					<tr>
-						<th><?php esc_html_e( 'Layout', 'calplugin' ); ?></th>
-						<td>
-							<label><?php esc_html_e( 'Group events by', 'calplugin' ); ?>
-								<select name="group_by">
-									<?php foreach ( array( 'none' => 'None', 'year' => 'Year', 'month' => 'Month', 'day' => 'Day' ) as $value => $label ) : ?>
-										<option value="<?php echo esc_attr( $value ); ?>" <?php selected( $settings['group_by'], $value ); ?>><?php echo esc_html( $label ); ?></option>
-									<?php endforeach; ?>
-								</select>
-							</label><br />
-							<label><?php esc_html_e( 'Events per page', 'calplugin' ); ?> <input type="number" min="1" max="48" name="events_per_page" value="<?php echo esc_attr( (string) $settings['events_per_page'] ); ?>" /></label>
-							<label><?php esc_html_e( 'on mobile', 'calplugin' ); ?> <input type="number" min="1" max="48" name="events_per_page_mobile" value="<?php echo esc_attr( (string) $settings['events_per_page_mobile'] ); ?>" /></label><br />
-							<label><?php esc_html_e( 'Rows per page', 'calplugin' ); ?> <input type="number" min="1" max="20" name="rows_per_page" value="<?php echo esc_attr( (string) $settings['rows_per_page'] ); ?>" /></label>
-							<label><?php esc_html_e( 'on mobile', 'calplugin' ); ?> <input type="number" min="1" max="20" name="rows_per_page_mobile" value="<?php echo esc_attr( (string) $settings['rows_per_page_mobile'] ); ?>" /></label><br />
-							<label><?php esc_html_e( 'Masonry events per page', 'calplugin' ); ?> <input type="number" min="1" max="48" name="masonry_per_page" value="<?php echo esc_attr( (string) $settings['masonry_per_page'] ); ?>" /></label>
-							<label><?php esc_html_e( 'on mobile', 'calplugin' ); ?> <input type="number" min="1" max="48" name="masonry_per_page_mobile" value="<?php echo esc_attr( (string) $settings['masonry_per_page_mobile'] ); ?>" /></label><br />
-							<label><?php esc_html_e( 'Width in pixels, or 0 for full width', 'calplugin' ); ?> <input type="number" min="0" max="2400" name="calendar_width" value="<?php echo esc_attr( (string) $settings['calendar_width'] ); ?>" /></label><br />
-							<label><?php esc_html_e( 'Space between events', 'calplugin' ); ?> <input type="number" min="0" max="64" name="event_spacing" value="<?php echo esc_attr( (string) $settings['event_spacing'] ); ?>" /></label>
-						</td>
-					</tr>
-					<tr>
-						<th><label for="default_view"><?php esc_html_e( 'Default view', 'calplugin' ); ?></label></th>
-						<td>
-							<select id="default_view" name="default_view">
-								<?php foreach ( CalPlugin_Plugin::views() as $view ) : ?>
-									<option value="<?php echo esc_attr( $view ); ?>" <?php selected( $settings['default_view'], $view ); ?>><?php echo esc_html( ucfirst( $view ) ); ?></option>
-								<?php endforeach; ?>
-							</select>
-						</td>
-					</tr>
-					<tr>
-						<th><label for="accent_color"><?php esc_html_e( 'Accent color', 'calplugin' ); ?></label></th>
-						<td><input type="color" id="accent_color" name="accent_color" value="<?php echo esc_attr( $settings['accent_color'] ); ?>" /></td>
-					</tr>
-					<tr>
-						<th><label for="week_starts_on"><?php esc_html_e( 'Week starts on', 'calplugin' ); ?></label></th>
-						<td>
-							<select id="week_starts_on" name="week_starts_on">
-								<option value="0" <?php selected( (string) $settings['week_starts_on'], '0' ); ?>><?php esc_html_e( 'Sunday', 'calplugin' ); ?></option>
-								<option value="1" <?php selected( (string) $settings['week_starts_on'], '1' ); ?>><?php esc_html_e( 'Monday', 'calplugin' ); ?></option>
-							</select>
-						</td>
-					</tr>
-					<tr>
-						<th><label for="time_format"><?php esc_html_e( 'Time format', 'calplugin' ); ?></label></th>
-						<td>
-							<select id="time_format" name="time_format">
-								<option value="12" <?php selected( $settings['time_format'], '12' ); ?>><?php esc_html_e( '12-hour', 'calplugin' ); ?></option>
-								<option value="24" <?php selected( $settings['time_format'], '24' ); ?>><?php esc_html_e( '24-hour', 'calplugin' ); ?></option>
-							</select>
-						</td>
-					</tr>
-					<tr>
-						<th><?php esc_html_e( 'Week and day hours', 'calplugin' ); ?></th>
-						<td>
-							<input type="number" min="0" max="23" name="week_start_hour" value="<?php echo esc_attr( (string) $settings['week_start_hour'] ); ?>" />
-							–
-							<input type="number" min="1" max="24" name="week_end_hour" value="<?php echo esc_attr( (string) $settings['week_end_hour'] ); ?>" />
-						</td>
-					</tr>
-					<tr>
-						<th><?php esc_html_e( 'Visitor controls', 'calplugin' ); ?></th>
-						<td>
-							<label><input type="checkbox" name="show_view_switcher" value="1" <?php checked( ! empty( $settings['show_view_switcher'] ) ); ?> /> <?php esc_html_e( 'View switcher', 'calplugin' ); ?></label><br />
-							<label><input type="checkbox" name="show_search" value="1" <?php checked( ! empty( $settings['show_search'] ) ); ?> /> <?php esc_html_e( 'Search', 'calplugin' ); ?></label><br />
-							<label><input type="checkbox" name="show_filters" value="1" <?php checked( ! empty( $settings['show_filters'] ) ); ?> /> <?php esc_html_e( 'Filters', 'calplugin' ); ?></label><br />
-							<label><input type="checkbox" name="show_nav" value="1" <?php checked( ! empty( $settings['show_nav'] ) ); ?> /> <?php esc_html_e( 'Date navigation', 'calplugin' ); ?></label><br />
-							<label><input type="checkbox" name="show_period" value="1" <?php checked( ! empty( $settings['show_period'] ) ); ?> /> <?php esc_html_e( 'Period heading', 'calplugin' ); ?></label><br />
-							<label><input type="checkbox" name="show_weekdays" value="1" <?php checked( ! empty( $settings['show_weekdays'] ) ); ?> /> <?php esc_html_e( 'Month weekday labels', 'calplugin' ); ?></label><br />
-							<label><input type="checkbox" name="show_pager" value="1" <?php checked( ! empty( $settings['show_pager'] ) ); ?> /> <?php esc_html_e( 'Pagination', 'calplugin' ); ?></label><br />
-							<label><input type="checkbox" name="show_group_headings" value="1" <?php checked( ! empty( $settings['show_group_headings'] ) ); ?> /> <?php esc_html_e( 'Group headings', 'calplugin' ); ?></label><br />
-							<label><input type="checkbox" name="filter_type" value="1" <?php checked( ! empty( $settings['filter_type'] ) ); ?> /> <?php esc_html_e( 'Event type filter', 'calplugin' ); ?></label><br />
-							<label><input type="checkbox" name="filter_date" value="1" <?php checked( ! empty( $settings['filter_date'] ) ); ?> /> <?php esc_html_e( 'Date filter', 'calplugin' ); ?></label><br />
-							<label><input type="checkbox" name="filter_venue" value="1" <?php checked( ! empty( $settings['filter_venue'] ) ); ?> /> <?php esc_html_e( 'Venue filter', 'calplugin' ); ?></label><br />
-							<label><input type="checkbox" name="filter_host" value="1" <?php checked( ! empty( $settings['filter_host'] ) ); ?> /> <?php esc_html_e( 'Host filter', 'calplugin' ); ?></label><br />
-							<label><input type="checkbox" name="filter_tags" value="1" <?php checked( ! empty( $settings['filter_tags'] ) ); ?> /> <?php esc_html_e( 'Tags filter', 'calplugin' ); ?></label><br />
-							<label><?php esc_html_e( 'Filters style', 'calplugin' ); ?>
-								<select name="filters_style">
-									<option value="inline" <?php selected( $settings['filters_style'], 'inline' ); ?>><?php esc_html_e( 'Inline', 'calplugin' ); ?></option>
-									<option value="popup" <?php selected( $settings['filters_style'], 'popup' ); ?>><?php esc_html_e( 'Popup', 'calplugin' ); ?></option>
-								</select>
-							</label><br />
-							<label><input type="checkbox" name="show_past" value="1" <?php checked( ! empty( $settings['show_past'] ) ); ?> /> <?php esc_html_e( 'Show past events', 'calplugin' ); ?></label>
-							<label><?php esc_html_e( 'Past events to show', 'calplugin' ); ?> <input type="number" min="1" max="100" name="past_limit" value="<?php echo esc_attr( (string) $settings['past_limit'] ); ?>" /></label><br />
-							<label><input type="checkbox" name="visitor_local_time" value="1" <?php checked( ! empty( $settings['visitor_local_time'] ) ); ?> /> <?php esc_html_e( 'Show times in the visitor’s time zone', 'calplugin' ); ?></label><br />
-							<label><input type="checkbox" name="enable_add_to_cal" value="1" <?php checked( ! empty( $settings['enable_add_to_cal'] ) ); ?> /> <?php esc_html_e( 'Add to calendar', 'calplugin' ); ?></label><br />
-							<label><input type="checkbox" name="enable_share" value="1" <?php checked( ! empty( $settings['enable_share'] ) ); ?> /> <?php esc_html_e( 'Share buttons', 'calplugin' ); ?></label><br />
-							<label><input type="checkbox" name="enable_schema" value="1" <?php checked( ! empty( $settings['enable_schema'] ) ); ?> /> <?php esc_html_e( 'Schema.org event markup', 'calplugin' ); ?></label>
-						</td>
-					</tr>
-					<tr>
-						<th><?php esc_html_e( 'Event elements', 'calplugin' ); ?></th>
-						<td>
-							<label><input type="checkbox" name="show_image" value="1" <?php checked( ! empty( $settings['show_image'] ) ); ?> /> <?php esc_html_e( 'Image', 'calplugin' ); ?></label><br />
-							<label><input type="checkbox" name="show_time" value="1" <?php checked( ! empty( $settings['show_time'] ) ); ?> /> <?php esc_html_e( 'Time', 'calplugin' ); ?></label><br />
-							<label><input type="checkbox" name="show_venue" value="1" <?php checked( ! empty( $settings['show_venue'] ) ); ?> /> <?php esc_html_e( 'Venue', 'calplugin' ); ?></label><br />
-							<label><input type="checkbox" name="show_type" value="1" <?php checked( ! empty( $settings['show_type'] ) ); ?> /> <?php esc_html_e( 'Event type', 'calplugin' ); ?></label><br />
-							<label><input type="checkbox" name="show_excerpt" value="1" <?php checked( ! empty( $settings['show_excerpt'] ) ); ?> /> <?php esc_html_e( 'Description', 'calplugin' ); ?></label><br />
-							<label><input type="checkbox" name="show_tags" value="1" <?php checked( ! empty( $settings['show_tags'] ) ); ?> /> <?php esc_html_e( 'Tags', 'calplugin' ); ?></label><br />
-							<label><input type="checkbox" name="show_date" value="1" <?php checked( ! empty( $settings['show_date'] ) ); ?> /> <?php esc_html_e( 'Date', 'calplugin' ); ?></label><br />
-							<label><input type="checkbox" name="show_weekday" value="1" <?php checked( ! empty( $settings['show_weekday'] ) ); ?> /> <?php esc_html_e( 'Day of week', 'calplugin' ); ?></label><br />
-							<label><input type="checkbox" name="show_button" value="1" <?php checked( ! empty( $settings['show_button'] ) ); ?> /> <?php esc_html_e( 'Button', 'calplugin' ); ?></label><br />
-							<label><?php esc_html_e( 'Description display', 'calplugin' ); ?>
-								<select name="description_mode">
-									<option value="short" <?php selected( $settings['description_mode'], 'short' ); ?>><?php esc_html_e( 'Short', 'calplugin' ); ?></option>
-									<option value="full" <?php selected( $settings['description_mode'], 'full' ); ?>><?php esc_html_e( 'Full', 'calplugin' ); ?></option>
-								</select>
+				<div class="calplugin-settings-layout">
+					<nav class="calplugin-section-nav" aria-label="<?php esc_attr_e( 'Settings sections', 'calplugin' ); ?>">
+						<?php foreach ( $sections as $id => $label ) : ?>
+							<a href="#calplugin-<?php echo esc_attr( $id ); ?>"><?php echo esc_html( $label ); ?></a>
+						<?php endforeach; ?>
+					</nav>
+					<div>
+						<section class="calplugin-panel" id="calplugin-title">
+							<h2><?php esc_html_e( 'Title', 'calplugin' ); ?></h2>
+							<p class="calplugin-help"><?php esc_html_e( 'The heading and caption at the top of the calendar. Uncheck a box to hide that piece.', 'calplugin' ); ?></p>
+							<label class="calplugin-field">
+								<span><?php esc_html_e( 'Widget title', 'calplugin' ); ?></span>
+								<input class="regular-text" type="text" id="widget_title" name="widget_title" value="<?php echo esc_attr( $settings['widget_title'] ); ?>" />
 							</label>
-							<label><?php esc_html_e( 'Preview text length', 'calplugin' ); ?>
-								<select name="excerpt_length">
-									<option value="brief" <?php selected( $settings['excerpt_length'], 'brief' ); ?>><?php esc_html_e( 'Brief', 'calplugin' ); ?></option>
-									<option value="extended" <?php selected( $settings['excerpt_length'], 'extended' ); ?>><?php esc_html_e( 'Extended', 'calplugin' ); ?></option>
-								</select>
-							</label><br />
-							<label><input type="checkbox" name="show_map" value="1" <?php checked( ! empty( $settings['show_map'] ) ); ?> /> <?php esc_html_e( 'Map in the event popup', 'calplugin' ); ?></label>
-						</td>
-					</tr>
-					<tr>
-						<th><?php esc_html_e( 'Colors and spacing', 'calplugin' ); ?></th>
-						<td>
-							<label><?php esc_html_e( 'Background', 'calplugin' ); ?> <input type="color" name="background_color" value="<?php echo esc_attr( $settings['background_color'] ); ?>" /></label><br />
-							<label><?php esc_html_e( 'Title', 'calplugin' ); ?> <input type="color" name="title_color" value="<?php echo esc_attr( $settings['title_color'] ); ?>" /></label><br />
-							<label><?php esc_html_e( 'Text', 'calplugin' ); ?> <input type="color" name="text_color" value="<?php echo esc_attr( $settings['text_color'] ); ?>" /></label><br />
-							<label><?php esc_html_e( 'Title size', 'calplugin' ); ?> <input type="number" min="16" max="48" name="title_size" value="<?php echo esc_attr( (string) $settings['title_size'] ); ?>" /></label><br />
-							<label><?php esc_html_e( 'Theme', 'calplugin' ); ?>
-								<select name="theme_preset">
-									<?php foreach ( array( 'light', 'outline', 'soft', 'deep', 'dark', 'dark-outline' ) as $preset ) : ?>
-										<option value="<?php echo esc_attr( $preset ); ?>" <?php selected( $settings['theme_preset'], $preset ); ?>><?php echo esc_html( ucwords( str_replace( '-', ' ', $preset ) ) ); ?></option>
-									<?php endforeach; ?>
-								</select>
-							</label><br />
-							<label><?php esc_html_e( 'Title alignment', 'calplugin' ); ?>
-								<select name="title_align">
-									<option value="left" <?php selected( $settings['title_align'], 'left' ); ?>><?php esc_html_e( 'Left', 'calplugin' ); ?></option>
-									<option value="center" <?php selected( $settings['title_align'], 'center' ); ?>><?php esc_html_e( 'Center', 'calplugin' ); ?></option>
-									<option value="right" <?php selected( $settings['title_align'], 'right' ); ?>><?php esc_html_e( 'Right', 'calplugin' ); ?></option>
-								</select>
+							<?php self::render_toggle( 'show_title', $settings, __( 'Show the title', 'calplugin' ), __( 'Turn this off to hide the heading above the calendar.', 'calplugin' ) ); ?>
+							<label class="calplugin-field">
+								<span><?php esc_html_e( 'Caption', 'calplugin' ); ?></span>
+								<input class="large-text" type="text" name="widget_caption" value="<?php echo esc_attr( $settings['widget_caption'] ); ?>" placeholder="<?php esc_attr_e( 'A short line under the title', 'calplugin' ); ?>" />
 							</label>
-						</td>
-					</tr>
-					<tr>
-						<th><?php esc_html_e( 'Popup and click', 'calplugin' ); ?></th>
-						<td>
-							<label><?php esc_html_e( 'Action on event click', 'calplugin' ); ?>
+							<?php self::render_toggle( 'show_caption', $settings, __( 'Show the caption', 'calplugin' ) ); ?>
+						</section>
+
+						<section class="calplugin-panel" id="calplugin-visitors">
+							<h2><?php esc_html_e( 'What visitors see', 'calplugin' ); ?></h2>
+							<p class="calplugin-help"><?php esc_html_e( 'Checked items appear on the public calendar. Uncheck anything you want to hide.', 'calplugin' ); ?></p>
+							<div class="calplugin-toggles">
+								<?php
+								self::render_toggle( 'show_nav', $settings, __( 'Date navigation', 'calplugin' ), __( 'Previous, next, and Today.', 'calplugin' ) );
+								self::render_toggle( 'show_period', $settings, __( 'Period heading', 'calplugin' ), __( 'The month, week, or day name.', 'calplugin' ) );
+								self::render_toggle( 'show_weekdays', $settings, __( 'Month weekday labels', 'calplugin' ), __( 'Sun, Mon, and the rest of the month header.', 'calplugin' ) );
+								self::render_toggle( 'show_pager', $settings, __( 'Pagination', 'calplugin' ), __( 'Previous and next pages on list layouts.', 'calplugin' ) );
+								self::render_toggle( 'show_group_headings', $settings, __( 'Group headings', 'calplugin' ), __( 'Year, month, or day labels when events are grouped.', 'calplugin' ) );
+								self::render_toggle( 'show_filters', $settings, __( 'Filters', 'calplugin' ) );
+								self::render_toggle( 'show_search', $settings, __( 'Search', 'calplugin' ) );
+								self::render_toggle( 'show_view_switcher', $settings, __( 'View switcher', 'calplugin' ), __( 'Lets visitors change the layout.', 'calplugin' ) );
+								self::render_toggle( 'filter_type', $settings, __( 'Event type filter', 'calplugin' ) );
+								self::render_toggle( 'filter_date', $settings, __( 'Date filter', 'calplugin' ) );
+								self::render_toggle( 'filter_venue', $settings, __( 'Venue filter', 'calplugin' ) );
+								self::render_toggle( 'filter_host', $settings, __( 'Host filter', 'calplugin' ) );
+								self::render_toggle( 'filter_tags', $settings, __( 'Tags filter', 'calplugin' ) );
+								self::render_toggle( 'show_past', $settings, __( 'Show past events', 'calplugin' ) );
+								self::render_toggle( 'visitor_local_time', $settings, __( 'Show times in the visitor’s time zone', 'calplugin' ) );
+								self::render_toggle( 'enable_add_to_cal', $settings, __( 'Add to calendar', 'calplugin' ) );
+								self::render_toggle( 'enable_share', $settings, __( 'Share buttons', 'calplugin' ) );
+								self::render_toggle( 'enable_schema', $settings, __( 'Schema.org event markup', 'calplugin' ), __( 'Helps search engines read the events.', 'calplugin' ) );
+								self::render_toggle( 'show_print', $settings, __( 'Print button', 'calplugin' ) );
+								?>
+							</div>
+							<div class="calplugin-fields" style="margin-top:16px;">
+								<label class="calplugin-field">
+									<span><?php esc_html_e( 'Filters style', 'calplugin' ); ?></span>
+									<select name="filters_style">
+										<option value="inline" <?php selected( $settings['filters_style'], 'inline' ); ?>><?php esc_html_e( 'Inline', 'calplugin' ); ?></option>
+										<option value="popup" <?php selected( $settings['filters_style'], 'popup' ); ?>><?php esc_html_e( 'Popup', 'calplugin' ); ?></option>
+									</select>
+								</label>
+								<label class="calplugin-field">
+									<span><?php esc_html_e( 'Past events to show', 'calplugin' ); ?></span>
+									<input type="number" min="1" max="100" name="past_limit" value="<?php echo esc_attr( (string) $settings['past_limit'] ); ?>" />
+								</label>
+							</div>
+						</section>
+
+						<section class="calplugin-panel" id="calplugin-layout">
+							<h2><?php esc_html_e( 'Layout', 'calplugin' ); ?></h2>
+							<p class="calplugin-help"><?php esc_html_e( 'Choose the starting view and how many events appear at once.', 'calplugin' ); ?></p>
+							<div class="calplugin-fields">
+								<label class="calplugin-field">
+									<span><?php esc_html_e( 'Default view', 'calplugin' ); ?></span>
+									<select id="default_view" name="default_view">
+										<?php foreach ( CalPlugin_Plugin::views() as $view ) : ?>
+											<option value="<?php echo esc_attr( $view ); ?>" <?php selected( $settings['default_view'], $view ); ?>><?php echo esc_html( ucfirst( $view ) ); ?></option>
+										<?php endforeach; ?>
+									</select>
+								</label>
+								<label class="calplugin-field">
+									<span><?php esc_html_e( 'Group events by', 'calplugin' ); ?></span>
+									<select name="group_by">
+										<?php foreach ( array( 'none' => __( 'None', 'calplugin' ), 'year' => __( 'Year', 'calplugin' ), 'month' => __( 'Month', 'calplugin' ), 'day' => __( 'Day', 'calplugin' ) ) as $value => $label ) : ?>
+											<option value="<?php echo esc_attr( $value ); ?>" <?php selected( $settings['group_by'], $value ); ?>><?php echo esc_html( $label ); ?></option>
+										<?php endforeach; ?>
+									</select>
+								</label>
+								<label class="calplugin-field"><span><?php esc_html_e( 'Events per page', 'calplugin' ); ?></span><input type="number" min="1" max="48" name="events_per_page" value="<?php echo esc_attr( (string) $settings['events_per_page'] ); ?>" /></label>
+								<label class="calplugin-field"><span><?php esc_html_e( 'Events per page on mobile', 'calplugin' ); ?></span><input type="number" min="1" max="48" name="events_per_page_mobile" value="<?php echo esc_attr( (string) $settings['events_per_page_mobile'] ); ?>" /></label>
+								<label class="calplugin-field"><span><?php esc_html_e( 'Rows per page', 'calplugin' ); ?></span><input type="number" min="1" max="20" name="rows_per_page" value="<?php echo esc_attr( (string) $settings['rows_per_page'] ); ?>" /></label>
+								<label class="calplugin-field"><span><?php esc_html_e( 'Rows per page on mobile', 'calplugin' ); ?></span><input type="number" min="1" max="20" name="rows_per_page_mobile" value="<?php echo esc_attr( (string) $settings['rows_per_page_mobile'] ); ?>" /></label>
+								<label class="calplugin-field"><span><?php esc_html_e( 'Masonry events per page', 'calplugin' ); ?></span><input type="number" min="1" max="48" name="masonry_per_page" value="<?php echo esc_attr( (string) $settings['masonry_per_page'] ); ?>" /></label>
+								<label class="calplugin-field"><span><?php esc_html_e( 'Masonry events per page on mobile', 'calplugin' ); ?></span><input type="number" min="1" max="48" name="masonry_per_page_mobile" value="<?php echo esc_attr( (string) $settings['masonry_per_page_mobile'] ); ?>" /></label>
+								<label class="calplugin-field"><span><?php esc_html_e( 'Width in pixels, or 0 for full width', 'calplugin' ); ?></span><input type="number" min="0" max="2400" name="calendar_width" value="<?php echo esc_attr( (string) $settings['calendar_width'] ); ?>" /></label>
+								<label class="calplugin-field"><span><?php esc_html_e( 'Space between events', 'calplugin' ); ?></span><input type="number" min="0" max="64" name="event_spacing" value="<?php echo esc_attr( (string) $settings['event_spacing'] ); ?>" /></label>
+							</div>
+						</section>
+
+						<section class="calplugin-panel" id="calplugin-dates">
+							<h2><?php esc_html_e( 'Dates and times', 'calplugin' ); ?></h2>
+							<div class="calplugin-fields">
+								<label class="calplugin-field">
+									<span><?php esc_html_e( 'Week starts on', 'calplugin' ); ?></span>
+									<select id="week_starts_on" name="week_starts_on">
+										<option value="0" <?php selected( (string) $settings['week_starts_on'], '0' ); ?>><?php esc_html_e( 'Sunday', 'calplugin' ); ?></option>
+										<option value="1" <?php selected( (string) $settings['week_starts_on'], '1' ); ?>><?php esc_html_e( 'Monday', 'calplugin' ); ?></option>
+									</select>
+								</label>
+								<label class="calplugin-field">
+									<span><?php esc_html_e( 'Time format', 'calplugin' ); ?></span>
+									<select id="time_format" name="time_format">
+										<option value="12" <?php selected( $settings['time_format'], '12' ); ?>><?php esc_html_e( '12-hour', 'calplugin' ); ?></option>
+										<option value="24" <?php selected( $settings['time_format'], '24' ); ?>><?php esc_html_e( '24-hour', 'calplugin' ); ?></option>
+									</select>
+								</label>
+								<label class="calplugin-field"><span><?php esc_html_e( 'Week and day start hour', 'calplugin' ); ?></span><input type="number" min="0" max="23" name="week_start_hour" value="<?php echo esc_attr( (string) $settings['week_start_hour'] ); ?>" /></label>
+								<label class="calplugin-field"><span><?php esc_html_e( 'Week and day end hour', 'calplugin' ); ?></span><input type="number" min="1" max="24" name="week_end_hour" value="<?php echo esc_attr( (string) $settings['week_end_hour'] ); ?>" /></label>
+							</div>
+						</section>
+
+						<section class="calplugin-panel" id="calplugin-cards">
+							<h2><?php esc_html_e( 'Event cards', 'calplugin' ); ?></h2>
+							<p class="calplugin-help"><?php esc_html_e( 'Choose which details appear on each event.', 'calplugin' ); ?></p>
+							<div class="calplugin-toggles">
+								<?php
+								self::render_toggle( 'show_image', $settings, __( 'Image', 'calplugin' ) );
+								self::render_toggle( 'show_time', $settings, __( 'Time', 'calplugin' ) );
+								self::render_toggle( 'show_venue', $settings, __( 'Venue', 'calplugin' ) );
+								self::render_toggle( 'show_type', $settings, __( 'Event type', 'calplugin' ) );
+								self::render_toggle( 'show_excerpt', $settings, __( 'Description', 'calplugin' ) );
+								self::render_toggle( 'show_tags', $settings, __( 'Tags', 'calplugin' ) );
+								self::render_toggle( 'show_date', $settings, __( 'Date', 'calplugin' ) );
+								self::render_toggle( 'show_weekday', $settings, __( 'Day of week', 'calplugin' ) );
+								self::render_toggle( 'show_button', $settings, __( 'Button', 'calplugin' ) );
+								self::render_toggle( 'show_map', $settings, __( 'Map in the event popup', 'calplugin' ) );
+								?>
+							</div>
+							<div class="calplugin-fields" style="margin-top:16px;">
+								<label class="calplugin-field">
+									<span><?php esc_html_e( 'Description display', 'calplugin' ); ?></span>
+									<select name="description_mode">
+										<option value="short" <?php selected( $settings['description_mode'], 'short' ); ?>><?php esc_html_e( 'Short', 'calplugin' ); ?></option>
+										<option value="full" <?php selected( $settings['description_mode'], 'full' ); ?>><?php esc_html_e( 'Full', 'calplugin' ); ?></option>
+									</select>
+								</label>
+								<label class="calplugin-field">
+									<span><?php esc_html_e( 'Preview text length', 'calplugin' ); ?></span>
+									<select name="excerpt_length">
+										<option value="brief" <?php selected( $settings['excerpt_length'], 'brief' ); ?>><?php esc_html_e( 'Brief', 'calplugin' ); ?></option>
+										<option value="extended" <?php selected( $settings['excerpt_length'], 'extended' ); ?>><?php esc_html_e( 'Extended', 'calplugin' ); ?></option>
+									</select>
+								</label>
+								<label class="calplugin-field">
+									<span><?php esc_html_e( 'Default button text', 'calplugin' ); ?></span>
+									<input class="regular-text" type="text" id="button_text" name="button_text" value="<?php echo esc_attr( $settings['button_text'] ); ?>" />
+								</label>
+								<label class="calplugin-field">
+									<span><?php esc_html_e( 'Message when there are no events', 'calplugin' ); ?></span>
+									<input class="large-text" type="text" id="empty_message" name="empty_message" value="<?php echo esc_attr( $settings['empty_message'] ); ?>" />
+								</label>
+							</div>
+						</section>
+
+						<section class="calplugin-panel" id="calplugin-look">
+							<h2><?php esc_html_e( 'Look', 'calplugin' ); ?></h2>
+							<div class="calplugin-fields">
+								<label class="calplugin-field">
+									<span><?php esc_html_e( 'Theme', 'calplugin' ); ?></span>
+									<select name="theme_preset">
+										<?php foreach ( array( 'light', 'outline', 'soft', 'deep', 'dark', 'dark-outline' ) as $preset ) : ?>
+											<option value="<?php echo esc_attr( $preset ); ?>" <?php selected( $settings['theme_preset'], $preset ); ?>><?php echo esc_html( ucwords( str_replace( '-', ' ', $preset ) ) ); ?></option>
+										<?php endforeach; ?>
+									</select>
+								</label>
+								<label class="calplugin-field">
+									<span><?php esc_html_e( 'Title alignment', 'calplugin' ); ?></span>
+									<select name="title_align">
+										<option value="left" <?php selected( $settings['title_align'], 'left' ); ?>><?php esc_html_e( 'Left', 'calplugin' ); ?></option>
+										<option value="center" <?php selected( $settings['title_align'], 'center' ); ?>><?php esc_html_e( 'Center', 'calplugin' ); ?></option>
+										<option value="right" <?php selected( $settings['title_align'], 'right' ); ?>><?php esc_html_e( 'Right', 'calplugin' ); ?></option>
+									</select>
+								</label>
+								<label class="calplugin-field"><span><?php esc_html_e( 'Accent color', 'calplugin' ); ?></span><input type="color" id="accent_color" name="accent_color" value="<?php echo esc_attr( $settings['accent_color'] ); ?>" /></label>
+								<label class="calplugin-field"><span><?php esc_html_e( 'Background', 'calplugin' ); ?></span><input type="color" name="background_color" value="<?php echo esc_attr( $settings['background_color'] ); ?>" /></label>
+								<label class="calplugin-field"><span><?php esc_html_e( 'Title color', 'calplugin' ); ?></span><input type="color" name="title_color" value="<?php echo esc_attr( $settings['title_color'] ); ?>" /></label>
+								<label class="calplugin-field"><span><?php esc_html_e( 'Text color', 'calplugin' ); ?></span><input type="color" name="text_color" value="<?php echo esc_attr( $settings['text_color'] ); ?>" /></label>
+								<label class="calplugin-field"><span><?php esc_html_e( 'Title size', 'calplugin' ); ?></span><input type="number" min="16" max="48" name="title_size" value="<?php echo esc_attr( (string) $settings['title_size'] ); ?>" /></label>
+							</div>
+						</section>
+
+						<section class="calplugin-panel" id="calplugin-popup">
+							<h2><?php esc_html_e( 'Event popup', 'calplugin' ); ?></h2>
+							<p class="calplugin-help"><?php esc_html_e( 'Choose what happens when someone opens an event, and what the popup includes.', 'calplugin' ); ?></p>
+							<label class="calplugin-field">
+								<span><?php esc_html_e( 'When someone clicks an event', 'calplugin' ); ?></span>
 								<select name="click_action">
 									<option value="popup" <?php selected( $settings['click_action'], 'popup' ); ?>><?php esc_html_e( 'View event details in a popup', 'calplugin' ); ?></option>
 									<option value="link" <?php selected( $settings['click_action'], 'link' ); ?>><?php esc_html_e( 'Go to the event button link', 'calplugin' ); ?></option>
-									<option value="none" <?php selected( $settings['click_action'], 'none' ); ?>><?php esc_html_e( 'None', 'calplugin' ); ?></option>
+									<option value="none" <?php selected( $settings['click_action'], 'none' ); ?>><?php esc_html_e( 'Do nothing', 'calplugin' ); ?></option>
 								</select>
-							</label><br />
-							<?php
-							$popup_flags = array(
-								'popup_type' => __( 'Event type', 'calplugin' ),
-								'popup_button' => __( 'Button', 'calplugin' ),
-								'popup_image' => __( 'Image or video', 'calplugin' ),
-								'popup_tags' => __( 'Tags', 'calplugin' ),
-								'popup_description' => __( 'Description', 'calplugin' ),
-								'popup_when' => __( 'Date and time', 'calplugin' ),
-								'popup_venue' => __( 'Venue', 'calplugin' ),
-								'popup_map' => __( 'Map', 'calplugin' ),
-								'popup_host' => __( 'Host', 'calplugin' ),
-								'popup_share' => __( 'Share', 'calplugin' ),
-							);
-							foreach ( $popup_flags as $key => $label ) {
-								echo '<label><input type="checkbox" name="' . esc_attr( $key ) . '" value="1" ' . checked( ! empty( $settings[ $key ] ), true, false ) . ' /> ' . esc_html( $label ) . '</label><br />';
-							}
-							?>
-							<label><input type="checkbox" name="direct_linking" value="1" <?php checked( ! empty( $settings['direct_linking'] ) ); ?> /> <?php esc_html_e( 'Direct links to events', 'calplugin' ); ?></label><br />
-							<label><input type="checkbox" name="show_print" value="1" <?php checked( ! empty( $settings['show_print'] ) ); ?> /> <?php esc_html_e( 'Print button', 'calplugin' ); ?></label><br />
-							<label><?php esc_html_e( 'Google Maps API key', 'calplugin' ); ?> <input class="regular-text" type="text" name="maps_api_key" value="<?php echo esc_attr( $settings['maps_api_key'] ); ?>" /></label>
+							</label>
+							<div class="calplugin-toggles">
+								<?php
+								$popup_flags = array(
+									'popup_type'        => __( 'Event type', 'calplugin' ),
+									'popup_button'      => __( 'Button', 'calplugin' ),
+									'popup_image'       => __( 'Image or video', 'calplugin' ),
+									'popup_tags'        => __( 'Tags', 'calplugin' ),
+									'popup_description' => __( 'Description', 'calplugin' ),
+									'popup_when'        => __( 'Date and time', 'calplugin' ),
+									'popup_venue'       => __( 'Venue', 'calplugin' ),
+									'popup_map'         => __( 'Map', 'calplugin' ),
+									'popup_host'        => __( 'Host', 'calplugin' ),
+									'popup_share'       => __( 'Share', 'calplugin' ),
+									'direct_linking'    => __( 'Direct links to events', 'calplugin' ),
+								);
+								foreach ( $popup_flags as $key => $label ) {
+									self::render_toggle( $key, $settings, $label );
+								}
+								?>
+							</div>
+							<label class="calplugin-field" style="margin-top:16px;">
+								<span><?php esc_html_e( 'Google Maps API key', 'calplugin' ); ?></span>
+								<input class="regular-text" type="text" name="maps_api_key" value="<?php echo esc_attr( $settings['maps_api_key'] ); ?>" />
+							</label>
 							<p class="description"><?php esc_html_e( 'Leave the key empty to show an OpenStreetMap map.', 'calplugin' ); ?></p>
-						</td>
-					</tr>
-					<tr>
-						<th><?php esc_html_e( 'Carousel and slider', 'calplugin' ); ?></th>
-						<td>
-							<label><?php esc_html_e( 'Carousel rows', 'calplugin' ); ?> <input type="number" min="1" max="4" name="carousel_rows" value="<?php echo esc_attr( (string) $settings['carousel_rows'] ); ?>" /></label>
-							<label><?php esc_html_e( 'on mobile', 'calplugin' ); ?> <input type="number" min="1" max="4" name="carousel_rows_mobile" value="<?php echo esc_attr( (string) $settings['carousel_rows_mobile'] ); ?>" /></label><br />
-							<label><?php esc_html_e( 'Carousel spacing', 'calplugin' ); ?> <input type="number" min="0" max="48" name="carousel_spacing" value="<?php echo esc_attr( (string) $settings['carousel_spacing'] ); ?>" /></label><br />
-							<label><input type="checkbox" name="carousel_arrows" value="1" <?php checked( ! empty( $settings['carousel_arrows'] ) ); ?> /> <?php esc_html_e( 'Carousel arrows', 'calplugin' ); ?></label><br />
-							<label><input type="checkbox" name="carousel_pagination" value="1" <?php checked( ! empty( $settings['carousel_pagination'] ) ); ?> /> <?php esc_html_e( 'Carousel dots', 'calplugin' ); ?></label><br />
-							<label><input type="checkbox" name="carousel_swipe" value="1" <?php checked( ! empty( $settings['carousel_swipe'] ) ); ?> /> <?php esc_html_e( 'Carousel swipe', 'calplugin' ); ?></label><br />
-							<label><input type="checkbox" name="carousel_autoplay" value="1" <?php checked( ! empty( $settings['carousel_autoplay'] ) ); ?> /> <?php esc_html_e( 'Carousel auto shift', 'calplugin' ); ?></label><br />
-							<label><?php esc_html_e( 'Number of slides', 'calplugin' ); ?> <input type="number" min="1" max="30" name="slider_count" value="<?php echo esc_attr( (string) $settings['slider_count'] ); ?>" /></label><br />
-							<label><input type="checkbox" name="slider_arrows" value="1" <?php checked( ! empty( $settings['slider_arrows'] ) ); ?> /> <?php esc_html_e( 'Slider arrows', 'calplugin' ); ?></label><br />
-							<label><input type="checkbox" name="slider_swipe" value="1" <?php checked( ! empty( $settings['slider_swipe'] ) ); ?> /> <?php esc_html_e( 'Slider swipe', 'calplugin' ); ?></label><br />
-							<label><?php esc_html_e( 'Slider pagination', 'calplugin' ); ?>
-								<select name="slider_pagination">
-									<option value="bullets" <?php selected( $settings['slider_pagination'], 'bullets' ); ?>><?php esc_html_e( 'Bullets', 'calplugin' ); ?></option>
-									<option value="none" <?php selected( $settings['slider_pagination'], 'none' ); ?>><?php esc_html_e( 'None', 'calplugin' ); ?></option>
+						</section>
+
+						<section class="calplugin-panel" id="calplugin-carousel">
+							<h2><?php esc_html_e( 'Carousel and slider', 'calplugin' ); ?></h2>
+							<p class="calplugin-help"><?php esc_html_e( 'These options apply when the calendar uses the carousel or slider layout.', 'calplugin' ); ?></p>
+							<div class="calplugin-fields">
+								<label class="calplugin-field"><span><?php esc_html_e( 'Carousel rows', 'calplugin' ); ?></span><input type="number" min="1" max="4" name="carousel_rows" value="<?php echo esc_attr( (string) $settings['carousel_rows'] ); ?>" /></label>
+								<label class="calplugin-field"><span><?php esc_html_e( 'Carousel rows on mobile', 'calplugin' ); ?></span><input type="number" min="1" max="4" name="carousel_rows_mobile" value="<?php echo esc_attr( (string) $settings['carousel_rows_mobile'] ); ?>" /></label>
+								<label class="calplugin-field"><span><?php esc_html_e( 'Carousel spacing', 'calplugin' ); ?></span><input type="number" min="0" max="48" name="carousel_spacing" value="<?php echo esc_attr( (string) $settings['carousel_spacing'] ); ?>" /></label>
+								<label class="calplugin-field"><span><?php esc_html_e( 'Number of slides', 'calplugin' ); ?></span><input type="number" min="1" max="30" name="slider_count" value="<?php echo esc_attr( (string) $settings['slider_count'] ); ?>" /></label>
+								<label class="calplugin-field"><span><?php esc_html_e( 'Slider duration in milliseconds', 'calplugin' ); ?></span><input type="number" min="100" max="3000" name="slider_duration" value="<?php echo esc_attr( (string) $settings['slider_duration'] ); ?>" /></label>
+								<label class="calplugin-field">
+									<span><?php esc_html_e( 'Slider pagination', 'calplugin' ); ?></span>
+									<select name="slider_pagination">
+										<option value="bullets" <?php selected( $settings['slider_pagination'], 'bullets' ); ?>><?php esc_html_e( 'Bullets', 'calplugin' ); ?></option>
+										<option value="none" <?php selected( $settings['slider_pagination'], 'none' ); ?>><?php esc_html_e( 'None', 'calplugin' ); ?></option>
+									</select>
+								</label>
+								<label class="calplugin-field"><span><?php esc_html_e( 'Slider controls color', 'calplugin' ); ?></span><input type="color" name="slider_controls" value="<?php echo esc_attr( $settings['slider_controls'] ); ?>" /></label>
+							</div>
+							<div class="calplugin-toggles" style="margin-top:8px;">
+								<?php
+								self::render_toggle( 'carousel_arrows', $settings, __( 'Carousel arrows', 'calplugin' ) );
+								self::render_toggle( 'carousel_pagination', $settings, __( 'Carousel dots', 'calplugin' ) );
+								self::render_toggle( 'carousel_swipe', $settings, __( 'Carousel swipe', 'calplugin' ) );
+								self::render_toggle( 'carousel_autoplay', $settings, __( 'Carousel auto shift', 'calplugin' ) );
+								self::render_toggle( 'slider_arrows', $settings, __( 'Slider arrows', 'calplugin' ) );
+								self::render_toggle( 'slider_swipe', $settings, __( 'Slider swipe', 'calplugin' ) );
+								self::render_toggle( 'slider_autoplay', $settings, __( 'Slider auto shift', 'calplugin' ) );
+								?>
+							</div>
+						</section>
+
+						<section class="calplugin-panel" id="calplugin-language">
+							<h2><?php esc_html_e( 'Language', 'calplugin' ); ?></h2>
+							<label class="calplugin-field">
+								<span><?php esc_html_e( 'Calendar language', 'calplugin' ); ?></span>
+								<select id="calendar_language" name="calendar_language">
+									<?php foreach ( CalPlugin_Strings::languages() as $code => $label ) : ?>
+										<option value="<?php echo esc_attr( $code ); ?>" <?php selected( $settings['calendar_language'], $code ); ?>><?php echo esc_html( $label ); ?></option>
+									<?php endforeach; ?>
 								</select>
-							</label><br />
-							<label><?php esc_html_e( 'Slider duration (ms)', 'calplugin' ); ?> <input type="number" min="100" max="3000" name="slider_duration" value="<?php echo esc_attr( (string) $settings['slider_duration'] ); ?>" /></label><br />
-							<label><input type="checkbox" name="slider_autoplay" value="1" <?php checked( ! empty( $settings['slider_autoplay'] ) ); ?> /> <?php esc_html_e( 'Slider auto shift', 'calplugin' ); ?></label><br />
-							<label><?php esc_html_e( 'Slider controls color', 'calplugin' ); ?> <input type="color" name="slider_controls" value="<?php echo esc_attr( $settings['slider_controls'] ); ?>" /></label>
-						</td>
-					</tr>
-					<tr>
-						<th><label for="calendar_language"><?php esc_html_e( 'Language', 'calplugin' ); ?></label></th>
-						<td>
-							<select id="calendar_language" name="calendar_language">
-								<?php foreach ( CalPlugin_Strings::languages() as $code => $label ) : ?>
-									<option value="<?php echo esc_attr( $code ); ?>" <?php selected( $settings['calendar_language'], $code ); ?>><?php echo esc_html( $label ); ?></option>
-								<?php endforeach; ?>
-							</select>
-						</td>
-					</tr>
-					<tr>
-						<th><?php esc_html_e( 'Edit Texts', 'calplugin' ); ?></th>
-						<td>
-							<p class="description"><?php esc_html_e( 'Leave a field empty to keep the language default.', 'calplugin' ); ?></p>
-							<?php
-							$text_defaults = CalPlugin_Strings::defaults();
-							$overrides     = is_array( $settings['text_overrides'] ) ? $settings['text_overrides'] : array();
-							foreach ( $text_defaults as $text_key => $text_label ) {
-								$current = isset( $overrides[ $text_key ] ) ? $overrides[ $text_key ] : '';
-								echo '<label style="display:inline-block;margin:0 12px 8px 0;">' . esc_html( $text_label ) . '<br />';
-								echo '<input type="text" name="text_overrides[' . esc_attr( $text_key ) . ']" value="' . esc_attr( $current ) . '" /></label>';
-							}
-							?>
-						</td>
-					</tr>
-					<tr>
-						<th><label for="analytics_id"><?php esc_html_e( 'Google Analytics', 'calplugin' ); ?></label></th>
-						<td>
-							<input class="regular-text" type="text" id="analytics_id" name="analytics_id" value="<?php echo esc_attr( $settings['analytics_id'] ); ?>" placeholder="G-XXXXXXXX" />
+							</label>
+							<p class="calplugin-help"><?php esc_html_e( 'Leave a wording field empty to keep the language default.', 'calplugin' ); ?></p>
+							<div class="calplugin-texts">
+								<?php
+								$text_defaults = CalPlugin_Strings::defaults();
+								$overrides     = is_array( $settings['text_overrides'] ) ? $settings['text_overrides'] : array();
+								foreach ( $text_defaults as $text_key => $text_label ) {
+									$current = isset( $overrides[ $text_key ] ) ? $overrides[ $text_key ] : '';
+									echo '<label><span>' . esc_html( $text_label ) . '</span>';
+									echo '<input type="text" name="text_overrides[' . esc_attr( $text_key ) . ']" value="' . esc_attr( $current ) . '" /></label>';
+								}
+								?>
+							</div>
+						</section>
+
+						<section class="calplugin-panel" id="calplugin-advanced">
+							<h2><?php esc_html_e( 'Advanced', 'calplugin' ); ?></h2>
+							<label class="calplugin-field">
+								<span><?php esc_html_e( 'Google Analytics', 'calplugin' ); ?></span>
+								<input class="regular-text" type="text" id="analytics_id" name="analytics_id" value="<?php echo esc_attr( $settings['analytics_id'] ); ?>" placeholder="G-XXXXXXXX" />
+							</label>
 							<p class="description"><?php esc_html_e( 'Measurement ID. Leave empty to skip analytics.', 'calplugin' ); ?></p>
-						</td>
-					</tr>
-					<tr>
-						<th><label for="custom_css"><?php esc_html_e( 'Custom CSS', 'calplugin' ); ?></label></th>
-						<td><textarea class="large-text code" rows="6" id="custom_css" name="custom_css"><?php echo esc_textarea( $settings['custom_css'] ); ?></textarea></td>
-					</tr>
-					<tr>
-						<th><label for="custom_js"><?php esc_html_e( 'Custom JS', 'calplugin' ); ?></label></th>
-						<td><textarea class="large-text code" rows="4" id="custom_js" name="custom_js"><?php echo esc_textarea( $settings['custom_js'] ); ?></textarea></td>
-					</tr>
-					<tr>
-						<th><label for="button_text"><?php esc_html_e( 'Default button text', 'calplugin' ); ?></label></th>
-						<td><input class="regular-text" type="text" id="button_text" name="button_text" value="<?php echo esc_attr( $settings['button_text'] ); ?>" /></td>
-					</tr>
-					<tr>
-						<th><label for="empty_message"><?php esc_html_e( 'Empty message', 'calplugin' ); ?></label></th>
-						<td><input class="large-text" type="text" id="empty_message" name="empty_message" value="<?php echo esc_attr( $settings['empty_message'] ); ?>" /></td>
-					</tr>
-				</table>
-				<?php submit_button( __( 'Save settings', 'calplugin' ) ); ?>
+							<label class="calplugin-field">
+								<span><?php esc_html_e( 'Custom CSS', 'calplugin' ); ?></span>
+								<textarea class="large-text code" rows="6" id="custom_css" name="custom_css"><?php echo esc_textarea( $settings['custom_css'] ); ?></textarea>
+							</label>
+							<label class="calplugin-field">
+								<span><?php esc_html_e( 'Custom JS', 'calplugin' ); ?></span>
+								<textarea class="large-text code" rows="4" id="custom_js" name="custom_js"><?php echo esc_textarea( $settings['custom_js'] ); ?></textarea>
+							</label>
+						</section>
+
+						<div class="calplugin-savebar">
+							<?php submit_button( __( 'Save settings', 'calplugin' ), 'primary', 'submit', false ); ?>
+							<span class="calplugin-help"><?php esc_html_e( 'Saves this calendar only.', 'calplugin' ); ?></span>
+						</div>
+					</div>
+				</div>
 			</form>
 		</div>
 		<?php
@@ -808,29 +958,40 @@ class CalPlugin_Admin {
 		}
 		?>
 		<div class="wrap calplugin-admin">
-			<h1><?php esc_html_e( 'Embed the calendar', 'calplugin' ); ?></h1>
-			<p><?php esc_html_e( 'Add the Event Calendar block to a page and choose the calendar, or paste a shortcode into a page, post, or shortcode block. Each calendar has its own shortcode.', 'calplugin' ); ?></p>
-			<?php foreach ( CalPlugin_Calendars::all() as $item ) : ?>
-				<h2><?php echo esc_html( $item['name'] ); ?></h2>
-				<p class="calplugin-shortcode">
-					<input type="text" readonly id="calplugin-embed-<?php echo esc_attr( (string) $item['id'] ); ?>" value="<?php echo esc_attr( CalPlugin_Calendars::shortcode( $item['id'] ) ); ?>" />
-					<button type="button" class="button" data-calplugin-copy="calplugin-embed-<?php echo esc_attr( (string) $item['id'] ); ?>" data-copied="<?php esc_attr_e( 'Copied', 'calplugin' ); ?>"><?php esc_html_e( 'Copy shortcode', 'calplugin' ); ?></button>
-				</p>
-			<?php endforeach; ?>
-			<p><?php esc_html_e( 'A view or title can be added to any of those shortcodes.', 'calplugin' ); ?></p>
-			<ul class="calplugin-embed-list">
-				<li><code>[calplugin]</code> — <?php esc_html_e( 'Shows the default calendar.', 'calplugin' ); ?></li>
-				<li><code>[calplugin view="month"]</code></li>
-				<li><code>[calplugin view="week"]</code></li>
-				<li><code>[calplugin view="list"]</code></li>
-				<li><code>[calplugin view="grid"]</code></li>
-				<li><code>[calplugin view="masonry"]</code></li>
-				<li><code>[calplugin view="carousel"]</code></li>
-				<li><code>[calplugin view="slider"]</code></li>
-				<li><code>[calplugin view="day"]</code></li>
-				<li><code>[calplugin view="list" title="This season"]</code></li>
-			</ul>
-			<p><?php esc_html_e( 'Sample events are added the first time the plugin is activated, so the calendar is ready to preview.', 'calplugin' ); ?></p>
+			<h1><?php esc_html_e( 'Publish the calendar', 'calplugin' ); ?></h1>
+			<p class="calplugin-lead"><?php esc_html_e( 'Put a calendar on a page in one of two ways: add the Event Calendar block and choose the calendar, or copy a shortcode and paste it into the page.', 'calplugin' ); ?></p>
+			<div class="calplugin-cards">
+				<?php foreach ( CalPlugin_Calendars::all() as $item ) : ?>
+					<article class="calplugin-card">
+						<p class="calplugin-kicker"><?php echo (string) $item['id'] === CalPlugin_Calendars::default_id() ? esc_html__( 'Default calendar', 'calplugin' ) : esc_html__( 'Calendar', 'calplugin' ); ?></p>
+						<h2><?php echo esc_html( $item['name'] ); ?></h2>
+						<p class="calplugin-help"><?php esc_html_e( 'Paste this shortcode into a page, post, or shortcode block.', 'calplugin' ); ?></p>
+						<?php self::render_shortcode_field( (string) $item['id'], 'calplugin-embed-' . $item['id'] ); ?>
+						<div class="calplugin-steps">
+							<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=calplugin&calendar=' . rawurlencode( (string) $item['id'] ) ) ); ?>"><?php esc_html_e( 'See events', 'calplugin' ); ?></a>
+							<?php if ( current_user_can( 'manage_options' ) ) : ?>
+								<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=calplugin-settings&calendar=' . rawurlencode( (string) $item['id'] ) ) ); ?>"><?php esc_html_e( 'Change the look', 'calplugin' ); ?></a>
+							<?php endif; ?>
+						</div>
+					</article>
+				<?php endforeach; ?>
+			</div>
+			<section class="calplugin-panel" style="margin-top:16px;">
+				<h2><?php esc_html_e( 'Optional shortcode extras', 'calplugin' ); ?></h2>
+				<p class="calplugin-help"><?php esc_html_e( 'Add a view or a title to any shortcode. The default calendar can also use [calplugin] with no id.', 'calplugin' ); ?></p>
+				<ul class="calplugin-embed-list">
+					<li><code>[calplugin]</code> — <?php esc_html_e( 'Shows the default calendar.', 'calplugin' ); ?></li>
+					<li><code>[calplugin view="month"]</code></li>
+					<li><code>[calplugin view="week"]</code></li>
+					<li><code>[calplugin view="list"]</code></li>
+					<li><code>[calplugin view="grid"]</code></li>
+					<li><code>[calplugin view="masonry"]</code></li>
+					<li><code>[calplugin view="carousel"]</code></li>
+					<li><code>[calplugin view="slider"]</code></li>
+					<li><code>[calplugin view="day"]</code></li>
+					<li><code>[calplugin view="list" title="This season"]</code></li>
+				</ul>
+			</section>
 		</div>
 		<?php
 	}
@@ -984,6 +1145,7 @@ class CalPlugin_Admin {
 		?>
 		<div class="wrap calplugin-admin">
 			<h1><?php esc_html_e( 'Import events', 'calplugin' ); ?></h1>
+			<p class="calplugin-lead"><?php esc_html_e( 'Choose the calendar first, then add events from a file or a public calendar link.', 'calplugin' ); ?></p>
 			<?php if ( $notice ) : ?>
 				<div class="notice notice-success"><p><?php echo esc_html( $notice ); ?></p></div>
 			<?php endif; ?>
@@ -991,7 +1153,7 @@ class CalPlugin_Admin {
 				<div class="notice notice-error"><p><?php echo esc_html( $error ); ?></p></div>
 			<?php endif; ?>
 			<p><?php esc_html_e( 'Add events from a CSV file, an ICS file, or a public Google Calendar or ICS URL. A replacing import removes the events already stored on the chosen calendar.', 'calplugin' ); ?></p>
-			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" enctype="multipart/form-data" class="calplugin-form">
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" enctype="multipart/form-data" class="calplugin-form calplugin-panel">
 				<input type="hidden" name="action" value="calplugin_import" />
 				<?php wp_nonce_field( 'calplugin_import' ); ?>
 				<p>
@@ -1172,75 +1334,84 @@ class CalPlugin_Admin {
 		exit;
 	}
 
-	/**
-	 * Calendars screen: create a calendar and copy its shortcode.
-	 */
 	public static function render_calendars() {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_die( esc_html__( 'You cannot manage calendars.', 'calplugin' ) );
 		}
 		$calendars = CalPlugin_Calendars::all();
 		$default   = CalPlugin_Calendars::default_id();
+		$created   = isset( $_GET['calendar'] ) ? preg_replace( '/\D+/', '', (string) wp_unslash( $_GET['calendar'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$notice    = isset( $_GET['calplugin_notice'] ) ? sanitize_key( wp_unslash( $_GET['calplugin_notice'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		?>
 		<div class="wrap calplugin-admin">
 			<h1><?php esc_html_e( 'Calendars', 'calplugin' ); ?></h1>
+			<p class="calplugin-lead"><?php esc_html_e( 'Create a calendar, add its events, change its look, then copy its shortcode onto a page.', 'calplugin' ); ?></p>
 			<?php self::notice( $notice ); ?>
-			<p><?php esc_html_e( 'Each calendar has its own events, display settings, and shortcode. Copy the shortcode onto a page, or add the Event Calendar block and choose the calendar.', 'calplugin' ); ?></p>
-			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="calplugin-form">
+			<?php
+			if ( 'created' === $notice && $created && isset( $calendars[ $created ] ) ) :
+				?>
+				<div class="calplugin-start">
+					<div>
+						<p class="calplugin-kicker"><?php esc_html_e( 'Ready to publish', 'calplugin' ); ?></p>
+						<h2><?php echo esc_html( $calendars[ $created ]['name'] ); ?></h2>
+						<p class="calplugin-help"><?php esc_html_e( 'This calendar is created. Copy the shortcode now, or add an event first.', 'calplugin' ); ?></p>
+						<?php self::render_shortcode_field( $created, 'calplugin-created-shortcode' ); ?>
+					</div>
+					<div>
+						<p class="calplugin-kicker"><?php esc_html_e( 'Next step', 'calplugin' ); ?></p>
+						<div class="calplugin-steps">
+							<a class="button button-primary" href="<?php echo esc_url( admin_url( 'admin.php?page=calplugin-event&calendar=' . rawurlencode( $created ) ) ); ?>"><?php esc_html_e( 'Add an event', 'calplugin' ); ?></a>
+							<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=calplugin-settings&calendar=' . rawurlencode( $created ) ) ); ?>"><?php esc_html_e( 'Change the look', 'calplugin' ); ?></a>
+							<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=calplugin-embed' ) ); ?>"><?php esc_html_e( 'Publish', 'calplugin' ); ?></a>
+						</div>
+					</div>
+				</div>
+			<?php endif; ?>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="calplugin-form calplugin-panel calplugin-create">
+				<h2><?php esc_html_e( 'Create a calendar', 'calplugin' ); ?></h2>
+				<p class="calplugin-help"><?php esc_html_e( 'Give it a name. You can add events and copy the shortcode as soon as it is created.', 'calplugin' ); ?></p>
 				<input type="hidden" name="action" value="calplugin_create_calendar" />
 				<?php wp_nonce_field( 'calplugin_create_calendar' ); ?>
-				<p>
-					<label>
-						<span><?php esc_html_e( 'New calendar name', 'calplugin' ); ?></span>
-						<input type="text" name="name" required />
-					</label>
-				</p>
-				<?php submit_button( __( 'Create calendar', 'calplugin' ) ); ?>
+				<label class="calplugin-field">
+					<span><?php esc_html_e( 'Calendar name', 'calplugin' ); ?></span>
+					<input type="text" name="name" required />
+				</label>
+				<?php submit_button( __( 'Create calendar', 'calplugin' ), 'primary', 'submit', false ); ?>
 			</form>
-			<table class="widefat striped calplugin-table">
-				<thead>
-					<tr>
-						<th><?php esc_html_e( 'Calendar', 'calplugin' ); ?></th>
-						<th><?php esc_html_e( 'Shortcode', 'calplugin' ); ?></th>
-						<th><?php esc_html_e( 'Actions', 'calplugin' ); ?></th>
-					</tr>
-				</thead>
-				<tbody>
+			<div class="calplugin-cards">
 				<?php foreach ( $calendars as $item ) : ?>
-					<tr>
-						<td>
-							<strong><?php echo esc_html( $item['name'] ); ?></strong>
-							<?php if ( (string) $item['id'] === (string) $default ) : ?>
-								— <?php esc_html_e( 'Default', 'calplugin' ); ?>
-							<?php endif; ?>
-							<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-								<input type="hidden" name="action" value="calplugin_rename_calendar" />
-								<input type="hidden" name="calendar_id" value="<?php echo esc_attr( (string) $item['id'] ); ?>" />
-								<?php wp_nonce_field( 'calplugin_rename_calendar_' . $item['id'] ); ?>
-								<input type="text" name="name" value="<?php echo esc_attr( $item['name'] ); ?>" />
-								<?php submit_button( __( 'Rename', 'calplugin' ), 'secondary', 'submit', false ); ?>
-							</form>
-						</td>
-						<td>
-							<p class="calplugin-shortcode">
-								<input type="text" readonly id="calplugin-calendar-shortcode-<?php echo esc_attr( (string) $item['id'] ); ?>" value="<?php echo esc_attr( CalPlugin_Calendars::shortcode( $item['id'] ) ); ?>" />
-								<button type="button" class="button" data-calplugin-copy="calplugin-calendar-shortcode-<?php echo esc_attr( (string) $item['id'] ); ?>" data-copied="<?php esc_attr_e( 'Copied', 'calplugin' ); ?>"><?php esc_html_e( 'Copy', 'calplugin' ); ?></button>
-							</p>
-						</td>
-						<td>
-							<a href="<?php echo esc_url( admin_url( 'admin.php?page=calplugin&calendar=' . rawurlencode( (string) $item['id'] ) ) ); ?>"><?php esc_html_e( 'Events', 'calplugin' ); ?></a>
-							|
-							<a href="<?php echo esc_url( admin_url( 'admin.php?page=calplugin-settings&calendar=' . rawurlencode( (string) $item['id'] ) ) ); ?>"><?php esc_html_e( 'Settings', 'calplugin' ); ?></a>
-							<?php if ( (string) $item['id'] !== (string) $default ) : ?>
-								|
-								<a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=calplugin_delete_calendar&calendar_id=' . rawurlencode( (string) $item['id'] ) ), 'calplugin_delete_calendar_' . $item['id'] ) ); ?>" onclick="return confirm('<?php echo esc_js( __( 'Delete this calendar? Its events will move to the default calendar.', 'calplugin' ) ); ?>');"><?php esc_html_e( 'Delete', 'calplugin' ); ?></a>
-							<?php endif; ?>
-						</td>
-					</tr>
+					<?php $is_new = ( 'created' === $notice && (string) $item['id'] === (string) $created ); ?>
+					<article class="calplugin-card <?php echo $is_new ? 'is-new' : ''; ?>">
+						<div class="calplugin-card-top">
+							<div>
+								<p class="calplugin-kicker"><?php echo (string) $item['id'] === (string) $default ? esc_html__( 'Default calendar', 'calplugin' ) : esc_html__( 'Calendar', 'calplugin' ); ?></p>
+								<h2>
+									<?php echo esc_html( $item['name'] ); ?>
+									<?php if ( (string) $item['id'] === (string) $default ) : ?>
+										<span class="calplugin-badge"><?php esc_html_e( 'Default', 'calplugin' ); ?></span>
+									<?php endif; ?>
+								</h2>
+							</div>
+							<div class="calplugin-steps">
+								<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=calplugin&calendar=' . rawurlencode( (string) $item['id'] ) ) ); ?>"><?php esc_html_e( 'Events', 'calplugin' ); ?></a>
+								<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=calplugin-settings&calendar=' . rawurlencode( (string) $item['id'] ) ) ); ?>"><?php esc_html_e( 'Change the look', 'calplugin' ); ?></a>
+								<?php if ( (string) $item['id'] !== (string) $default ) : ?>
+									<a class="button" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=calplugin_delete_calendar&calendar_id=' . rawurlencode( (string) $item['id'] ) ), 'calplugin_delete_calendar_' . $item['id'] ) ); ?>" onclick="return confirm('<?php echo esc_js( __( 'Delete this calendar? Its events will move to the default calendar.', 'calplugin' ) ); ?>');"><?php esc_html_e( 'Delete', 'calplugin' ); ?></a>
+								<?php endif; ?>
+							</div>
+						</div>
+						<?php self::render_shortcode_field( (string) $item['id'], 'calplugin-calendar-shortcode-' . $item['id'] ); ?>
+						<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="calplugin-rename">
+							<input type="hidden" name="action" value="calplugin_rename_calendar" />
+							<input type="hidden" name="calendar_id" value="<?php echo esc_attr( (string) $item['id'] ); ?>" />
+							<?php wp_nonce_field( 'calplugin_rename_calendar_' . $item['id'] ); ?>
+							<label class="screen-reader-text" for="calplugin-rename-<?php echo esc_attr( (string) $item['id'] ); ?>"><?php esc_html_e( 'Calendar name', 'calplugin' ); ?></label>
+							<input type="text" id="calplugin-rename-<?php echo esc_attr( (string) $item['id'] ); ?>" name="name" value="<?php echo esc_attr( $item['name'] ); ?>" />
+							<?php submit_button( __( 'Rename', 'calplugin' ), 'secondary', 'submit', false ); ?>
+						</form>
+					</article>
 				<?php endforeach; ?>
-				</tbody>
-			</table>
+			</div>
 		</div>
 		<?php
 	}
@@ -1317,6 +1488,7 @@ class CalPlugin_Admin {
 		?>
 		<div class="wrap calplugin-admin">
 			<h1><?php esc_html_e( 'Venues', 'calplugin' ); ?></h1>
+			<p class="calplugin-lead"><?php esc_html_e( 'Saved venues appear as suggestions when you add an event.', 'calplugin' ); ?></p>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="calplugin-form">
 				<input type="hidden" name="action" value="calplugin_save_venue" />
 				<input type="hidden" name="venue_id" value="<?php echo esc_attr( $edit_id ); ?>" />
@@ -1402,6 +1574,7 @@ class CalPlugin_Admin {
 		?>
 		<div class="wrap calplugin-admin">
 			<h1><?php esc_html_e( 'Hosts', 'calplugin' ); ?></h1>
+			<p class="calplugin-lead"><?php esc_html_e( 'Saved hosts appear as suggestions when you add an event.', 'calplugin' ); ?></p>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="calplugin-form">
 				<input type="hidden" name="action" value="calplugin_save_host" />
 				<?php wp_nonce_field( 'calplugin_save_host' ); ?>

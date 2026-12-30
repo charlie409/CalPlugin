@@ -4,7 +4,7 @@ Tags: calendar, events, event calendar, agenda
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.2.0
+Stable tag: 1.2.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -23,7 +23,7 @@ Visitors can:
 
 Site owners can set the title, date and time, all-day flag, time zone, venue, address, description, image, video, category and color, and link for each event. They can import a CSV file, an ICS file, or a public Google Calendar or ICS URL. Display options live under Event Calendar → Settings, including layout counts, event elements, theme, popup contents, carousel or slider controls, and checkboxes that hide the title, caption, date navigation, period heading, weekday labels, pagination, and group headings. A Google Maps key shows Google Maps in the popup; otherwise the popup uses OpenStreetMap.
 
-A site can have more than one calendar. Open Event Calendar → Calendars to create a calendar, then add its events and choose its display settings. Each calendar has its own shortcode, shown on the Calendars screen and on Embed so it can be copied onto a page. The Event Calendar block lets the owner pick which calendar to show. Existing pages that use `[calplugin]` keep showing the default calendar.
+A site can have more than one calendar. Open Event Calendar → Calendars to create a calendar, then add its events and choose its display settings. Creating a calendar shows its shortcode straight away. Each calendar has its own shortcode, shown on the Calendars screen and on Publish so it can be copied onto a page. The Event Calendar block lets the owner pick which calendar to show. Existing pages that use `[calplugin]` keep showing the default calendar. The admin screens show which calendar is being edited, the shortcode to copy, and the next step. Settings are grouped into short sections with plain labels.
 
 == Installation ==
 
@@ -47,6 +47,9 @@ A site can have more than one calendar. Open Event Calendar → Calendars to cre
 No. Events are stored in WordPress.
 
 == Changelog ==
+
+= 1.2.1 =
+* The admin screens show which calendar is being edited, the shortcode to copy, and the next step. Settings are grouped into short sections with plain labels.
 
 = 1.2.0 =
 * Owners can hide the title, caption, date navigation, period heading, month weekday labels, pagination, and group headings. A site can hold more than one calendar, each with its own events, display settings, and shortcode. `[calplugin]` still shows the default calendar.

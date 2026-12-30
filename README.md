@@ -24,7 +24,7 @@ The uploadable plugin is `dist/calplugin.zip`.
 [calplugin id="2"]
 ```
 
-Activation adds sample events so the calendar is visible immediately. Display options are under **Event Calendar → Settings**, including checkboxes that hide the title, caption, and other widget chrome. Additional calendars are created under **Event Calendar → Calendars**. Each calendar has its own events, settings, and shortcode. `[calplugin]` shows the default calendar. `[calplugin id="2"]` shows the calendar with that id. The block has a calendar picker.
+Activation adds sample events so the calendar is visible immediately. The admin screens show which calendar you are editing, the shortcode to copy, and the next step. Display options are under **Event Calendar → Settings**, grouped into short sections, including checkboxes that hide the title, caption, and other widget chrome. Additional calendars are created under **Event Calendar → Calendars**. Creating a calendar shows its shortcode straight away. Each calendar has its own events, settings, and shortcode. `[calplugin]` shows the default calendar. `[calplugin id="2"]` shows the calendar with that id. The block has a calendar picker. Copy a shortcode from **Event Calendar → Publish**.
 
 ## Rebuild the ZIP
 
