@@ -1489,12 +1489,18 @@
 		}
 		var facts = el('div', { className: 'calplugin-facts' }, [
 			this.config.popupWhen === false ? null : el('div', { className: 'calplugin-fact' }, [
-				el('h3', { text: this.strings.when || 'When' }),
+				el('h3', {}, [
+					el('span', { className: 'calplugin-fact-icon', 'aria-hidden': 'true', html: '<svg viewBox="0 0 16 16" width="13" height="13"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 4.6V8l2.4 1.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>' }),
+					el('span', { text: this.strings.when || 'When' }),
+				]),
 				el('p', { text: this.whenPopup(event) }),
 				this.config.addToCalendar ? el('a', { className: 'calplugin-textlink', href: this.googleUrl(event), target: '_blank', rel: 'noopener noreferrer', text: this.strings.addCalendar || 'Add to Calendar' }) : null,
 			]),
 			this.config.popupVenue === false ? null : el('div', { className: 'calplugin-fact' }, [
-				el('h3', { text: this.strings.where || 'Where' }),
+				el('h3', {}, [
+					el('span', { className: 'calplugin-fact-icon', 'aria-hidden': 'true', html: '<svg viewBox="0 0 16 16" width="13" height="13"><path d="M8 14s4.5-4.1 4.5-7.1A4.5 4.5 0 0 0 3.5 6.9C3.5 9.9 8 14 8 14z" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="6.8" r="1.5" fill="currentColor"/></svg>' }),
+					el('span', { text: this.strings.where || 'Where' }),
+				]),
 				el('p', { text: event.location || '—' }),
 				event.address ? el('p', { text: event.address }) : null,
 				this.mapsUrl(event) ? el('a', { className: 'calplugin-textlink', href: this.mapsUrl(event), target: '_blank', rel: 'noopener noreferrer', text: this.strings.directions || 'Get Directions' }) : null,

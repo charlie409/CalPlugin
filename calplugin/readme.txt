@@ -4,7 +4,7 @@ Tags: calendar, events, event calendar, agenda
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.1.1
+Stable tag: 1.1.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -43,6 +43,9 @@ Site owners can set the title, date and time, all-day flag, time zone, venue, ad
 No. Events are stored in WordPress.
 
 == Changelog ==
+
+= 1.1.2 =
+* Date badges hang off the left edge of grid, masonry, carousel, and slider cards. List dates are a larger column set apart from the card. The popup photo runs edge to edge under the header.
 
 = 1.1.1 =
 * Month, list, grid, masonry, carousel, and slider layouts are closer to the reference calendar. Owners can set the language, edit interface texts, add a Google Analytics ID, and manage venues and hosts.
