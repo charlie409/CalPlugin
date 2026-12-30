@@ -123,7 +123,7 @@ class CalPlugin_Frontend {
 
 		$settings = CalPlugin_Plugin::settings();
 		$view     = isset( $atts['view'] ) ? sanitize_key( $atts['view'] ) : '';
-		if ( ! in_array( $view, array( 'month', 'week', 'list', 'grid' ), true ) ) {
+		if ( ! in_array( $view, array( 'month', 'week', 'list', 'grid', 'masonry' ), true ) ) {
 			$view = $settings['default_view'];
 		}
 		$title = isset( $atts['title'] ) && '' !== $atts['title'] ? sanitize_text_field( $atts['title'] ) : $settings['widget_title'];
@@ -182,8 +182,13 @@ class CalPlugin_Frontend {
 				'week'        => __( 'Week', 'calplugin' ),
 				'list'        => __( 'List', 'calplugin' ),
 				'grid'        => __( 'Grid', 'calplugin' ),
+				'masonry'     => __( 'Masonry', 'calplugin' ),
 				'today'       => __( 'Today', 'calplugin' ),
 				'search'      => __( 'Search events', 'calplugin' ),
+				'date'        => __( 'Date', 'calplugin' ),
+				'venue'       => __( 'Venue', 'calplugin' ),
+				'showMore'    => __( 'Show More', 'calplugin' ),
+				'showLess'    => __( 'Show Less', 'calplugin' ),
 				'anyDate'     => __( 'Any date', 'calplugin' ),
 				'todayFilter' => __( 'Today', 'calplugin' ),
 				'tomorrow'    => __( 'Tomorrow', 'calplugin' ),
@@ -207,7 +212,7 @@ class CalPlugin_Frontend {
 				'shareLabel'  => __( 'Share', 'calplugin' ),
 				'copyLink'    => __( 'Copy link', 'calplugin' ),
 				'copied'      => __( 'Link copied', 'calplugin' ),
-				'email'       => __( 'Email', 'calplugin' ),
+				'email'       => __( 'Invite via Email', 'calplugin' ),
 				'close'       => __( 'Close', 'calplugin' ),
 				'previous'    => __( 'Previous', 'calplugin' ),
 				'next'        => __( 'Next', 'calplugin' ),

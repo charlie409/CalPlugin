@@ -473,7 +473,7 @@ class CalPlugin_Admin {
 						<th><label for="default_view"><?php esc_html_e( 'Default view', 'calplugin' ); ?></label></th>
 						<td>
 							<select id="default_view" name="default_view">
-								<?php foreach ( array( 'month', 'week', 'list', 'grid' ) as $view ) : ?>
+								<?php foreach ( array( 'month', 'week', 'list', 'grid', 'masonry' ) as $view ) : ?>
 									<option value="<?php echo esc_attr( $view ); ?>" <?php selected( $settings['default_view'], $view ); ?>><?php echo esc_html( ucfirst( $view ) ); ?></option>
 								<?php endforeach; ?>
 							</select>
@@ -714,7 +714,7 @@ class CalPlugin_Admin {
 
 		$defaults = CalPlugin_Plugin::default_settings();
 		$view     = isset( $_POST['default_view'] ) ? sanitize_key( wp_unslash( $_POST['default_view'] ) ) : 'month';
-		if ( ! in_array( $view, array( 'month', 'week', 'list', 'grid' ), true ) ) {
+		if ( ! in_array( $view, array( 'month', 'week', 'list', 'grid', 'masonry' ), true ) ) {
 			$view = 'month';
 		}
 

@@ -4,7 +4,7 @@ Tags: calendar, events, event calendar, agenda
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.0.1
+Stable tag: 1.0.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -43,6 +43,9 @@ Site owners can set the title, date and time, all-day flag, location, descriptio
 No. Events are stored in WordPress.
 
 == Changelog ==
+
+= 1.0.2 =
+* Visitor calendar uses a centered title, pill filters, colored list and grid cards, a masonry view, and a details popup with when, where, map, and share actions.
 
 = 1.0.1 =
 * Sample events use illustrated covers, month titles wrap, and week events stay fully visible.

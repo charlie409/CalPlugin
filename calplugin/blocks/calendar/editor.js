@@ -28,6 +28,7 @@
 								{ label: __( 'Week', 'calplugin' ), value: 'week' },
 								{ label: __( 'List', 'calplugin' ), value: 'list' },
 								{ label: __( 'Grid', 'calplugin' ), value: 'grid' },
+								{ label: __( 'Masonry', 'calplugin' ), value: 'masonry' },
 							],
 							onChange: function ( value ) {
 								props.setAttributes( { view: value } );
