@@ -1,0 +1,913 @@
+<?php
+/**
+ * Event storage, queries, and calendar export.
+ *
+ * @package CalPlugin
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Event repository.
+ */
+class CalPlugin_Events {
+
+	const POST_TYPE = 'calplugin_event';
+	const TAXONOMY  = 'calplugin_type';
+
+	/**
+	 * Register the event post type and event type taxonomy.
+	 */
+	public static function register() {
+		register_post_type(
+			self::POST_TYPE,
+			array(
+				'labels'              => array(
+					'name'          => __( 'Events', 'calplugin' ),
+					'singular_name' => __( 'Event', 'calplugin' ),
+				),
+				'public'              => false,
+				'show_ui'             => false,
+				'show_in_menu'        => false,
+				'show_in_rest'        => false,
+				'exclude_from_search' => true,
+				'publicly_queryable'  => false,
+				'supports'            => array( 'title', 'editor', 'thumbnail' ),
+				'capability_type'     => 'post',
+				'map_meta_cap'        => true,
+			)
+		);
+
+		register_taxonomy(
+			self::TAXONOMY,
+			self::POST_TYPE,
+			array(
+				'labels'            => array(
+					'name'          => __( 'Event types', 'calplugin' ),
+					'singular_name' => __( 'Event type', 'calplugin' ),
+				),
+				'public'            => false,
+				'show_ui'           => false,
+				'show_admin_column' => false,
+				'hierarchical'      => false,
+				'rewrite'           => false,
+			)
+		);
+	}
+
+	/**
+	 * Meta keys used by an event.
+	 *
+	 * @return array
+	 */
+	public static function meta_keys() {
+		return array(
+			'start',
+			'end',
+			'all_day',
+			'location',
+			'location_url',
+			'link',
+			'button_text',
+			'color',
+			'host',
+			'tags',
+			'repeat',
+			'repeat_until',
+		);
+	}
+
+	/**
+	 * Read one meta value.
+	 *
+	 * @param int    $post_id Post ID.
+	 * @param string $key Short key.
+	 * @param mixed  $default Default.
+	 * @return mixed
+	 */
+	public static function get_meta( $post_id, $key, $default = '' ) {
+		$value = get_post_meta( $post_id, '_calplugin_' . $key, true );
+		if ( '' === $value || null === $value ) {
+			return $default;
+		}
+		return $value;
+	}
+
+	/**
+	 * Load an event for editing or display.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return array|null
+	 */
+	public static function get_event( $post_id ) {
+		$post = get_post( $post_id );
+		if ( ! $post || self::POST_TYPE !== $post->post_type ) {
+			return null;
+		}
+
+		$terms = get_the_terms( $post_id, self::TAXONOMY );
+		$type  = null;
+		if ( $terms && ! is_wp_error( $terms ) ) {
+			$term  = $terms[0];
+			$type  = array(
+				'id'    => (int) $term->term_id,
+				'name'  => $term->name,
+				'slug'  => $term->slug,
+				'color' => self::type_color( $term->term_id ),
+			);
+		}
+
+		$image_id  = (int) get_post_thumbnail_id( $post_id );
+		$image_url = $image_id ? wp_get_attachment_image_url( $image_id, 'large' ) : '';
+		$thumb_url = $image_id ? wp_get_attachment_image_url( $image_id, 'medium' ) : '';
+
+		$color = CalPlugin_Plugin::sanitize_color( (string) self::get_meta( $post_id, 'color', '' ), '' );
+		if ( '' === $color && $type ) {
+			$color = $type['color'];
+		}
+		if ( '' === $color ) {
+			$color = CalPlugin_Plugin::settings()['accent_color'];
+		}
+
+		return array(
+			'id'           => (int) $post_id,
+			'title'        => $post->post_title,
+			'description'  => $post->post_content,
+			'status'       => $post->post_status,
+			'start'        => (string) self::get_meta( $post_id, 'start' ),
+			'end'          => (string) self::get_meta( $post_id, 'end' ),
+			'all_day'      => (bool) (int) self::get_meta( $post_id, 'all_day', 0 ),
+			'location'     => (string) self::get_meta( $post_id, 'location' ),
+			'location_url' => (string) self::get_meta( $post_id, 'location_url' ),
+			'link'         => (string) self::get_meta( $post_id, 'link' ),
+			'button_text'  => (string) self::get_meta( $post_id, 'button_text' ),
+			'color'        => $color,
+			'custom_color' => (string) self::get_meta( $post_id, 'color' ),
+			'host'         => (string) self::get_meta( $post_id, 'host' ),
+			'tags'         => self::split_tags( (string) self::get_meta( $post_id, 'tags' ) ),
+			'repeat'       => (string) self::get_meta( $post_id, 'repeat', 'none' ),
+			'repeat_until' => (string) self::get_meta( $post_id, 'repeat_until' ),
+			'type'         => $type,
+			'image_id'     => $image_id,
+			'image'        => $image_url ? $image_url : '',
+			'thumb'        => $thumb_url ? $thumb_url : '',
+		);
+	}
+
+	/**
+	 * Split a comma-separated tag string.
+	 *
+	 * @param string $raw Raw tags.
+	 * @return array
+	 */
+	public static function split_tags( $raw ) {
+		$parts = array_filter( array_map( 'trim', explode( ',', $raw ) ) );
+		return array_values( array_unique( $parts ) );
+	}
+
+	/**
+	 * Color stored on an event type.
+	 *
+	 * @param int $term_id Term ID.
+	 * @return string
+	 */
+	public static function type_color( $term_id ) {
+		$color = get_term_meta( $term_id, 'calplugin_color', true );
+		return CalPlugin_Plugin::sanitize_color( (string) $color, '#0f6e6b' );
+	}
+
+	/**
+	 * All event types.
+	 *
+	 * @return array
+	 */
+	public static function get_types() {
+		$terms = get_terms(
+			array(
+				'taxonomy'   => self::TAXONOMY,
+				'hide_empty' => false,
+			)
+		);
+		if ( is_wp_error( $terms ) || ! $terms ) {
+			return array();
+		}
+		$out = array();
+		foreach ( $terms as $term ) {
+			$out[] = array(
+				'id'    => (int) $term->term_id,
+				'name'  => $term->name,
+				'slug'  => $term->slug,
+				'color' => self::type_color( $term->term_id ),
+				'count' => (int) $term->count,
+			);
+		}
+		return $out;
+	}
+
+	/**
+	 * Query stored events.
+	 *
+	 * @param array $args Query args.
+	 * @return array
+	 */
+	public static function query_events( $args = array() ) {
+		$args = wp_parse_args(
+			$args,
+			array(
+				'status'  => 'publish',
+				'search'  => '',
+				'order'   => 'ASC',
+				'per_page'=> -1,
+			)
+		);
+
+		$query = new WP_Query(
+			array(
+				'post_type'      => self::POST_TYPE,
+				'post_status'    => $args['status'],
+				'posts_per_page' => (int) $args['per_page'],
+				's'              => $args['search'],
+				'orderby'        => 'meta_value',
+				'meta_key'       => '_calplugin_start',
+				'order'          => 'DESC' === strtoupper( $args['order'] ) ? 'DESC' : 'ASC',
+				'no_found_rows'  => true,
+			)
+		);
+
+		$events = array();
+		foreach ( $query->posts as $post ) {
+			$event = self::get_event( $post->ID );
+			if ( $event && $event['start'] ) {
+				$events[] = $event;
+			}
+		}
+		return $events;
+	}
+
+	/**
+	 * Public occurrences for the calendar, including simple repeats.
+	 *
+	 * @param array $args Optional range.
+	 * @return array
+	 */
+	public static function public_occurrences( $args = array() ) {
+		$settings = CalPlugin_Plugin::settings();
+		$events   = self::query_events( array( 'status' => 'publish' ) );
+		$now      = current_time( 'timestamp' );
+		$range_start = isset( $args['start'] ) ? strtotime( $args['start'] . ' 00:00:00' ) : strtotime( '-2 years', $now );
+		$range_end   = isset( $args['end'] ) ? strtotime( $args['end'] . ' 23:59:59' ) : strtotime( '+3 years', $now );
+
+		$out = array();
+		foreach ( $events as $event ) {
+			foreach ( self::expand_event( $event, $range_start, $range_end ) as $occurrence ) {
+				$end_ts = strtotime( $occurrence['end'] ? $occurrence['end'] : $occurrence['start'] );
+				if ( empty( $settings['show_past'] ) && $end_ts < $now && empty( $args['include_past'] ) ) {
+					continue;
+				}
+				$out[] = self::public_payload( $occurrence );
+			}
+		}
+
+		usort(
+			$out,
+			static function ( $a, $b ) {
+				return strcmp( $a['start'], $b['start'] );
+			}
+		);
+
+		return $out;
+	}
+
+	/**
+	 * Expand a repeating event inside a time range.
+	 *
+	 * @param array $event Event.
+	 * @param int   $range_start Range start timestamp.
+	 * @param int   $range_end Range end timestamp.
+	 * @return array
+	 */
+	public static function expand_event( $event, $range_start, $range_end ) {
+		$start_ts = strtotime( $event['start'] );
+		$end_ts   = $event['end'] ? strtotime( $event['end'] ) : $start_ts;
+		if ( ! $start_ts ) {
+			return array();
+		}
+		$duration = max( 0, $end_ts - $start_ts );
+		$repeat   = in_array( $event['repeat'], array( 'daily', 'weekly', 'monthly' ), true ) ? $event['repeat'] : 'none';
+
+		if ( 'none' === $repeat ) {
+			if ( $end_ts < $range_start || $start_ts > $range_end ) {
+				return array();
+			}
+			$event['occurrence_id'] = (string) $event['id'];
+			return array( $event );
+		}
+
+		$until = $event['repeat_until'] ? strtotime( $event['repeat_until'] . ' 23:59:59' ) : $range_end;
+		$until = min( $until, $range_end );
+		$cursor = $start_ts;
+		$items  = array();
+		$guard  = 0;
+
+		while ( $cursor <= $until && $guard < 400 ) {
+			$occ_end = $cursor + $duration;
+			if ( $occ_end >= $range_start && $cursor <= $range_end ) {
+				$copy                  = $event;
+				$copy['start']         = wp_date( 'Y-m-d H:i:s', $cursor, wp_timezone() );
+				$copy['end']           = wp_date( 'Y-m-d H:i:s', $occ_end, wp_timezone() );
+				$copy['occurrence_id'] = $event['id'] . '-' . wp_date( 'Ymd', $cursor, wp_timezone() );
+				$items[]               = $copy;
+			}
+			$guard++;
+			if ( 'daily' === $repeat ) {
+				$cursor = strtotime( '+1 day', $cursor );
+			} elseif ( 'weekly' === $repeat ) {
+				$cursor = strtotime( '+1 week', $cursor );
+			} else {
+				$cursor = strtotime( '+1 month', $cursor );
+			}
+			if ( ! $cursor ) {
+				break;
+			}
+		}
+
+		return $items;
+	}
+
+	/**
+	 * Shape an event for the public calendar.
+	 *
+	 * @param array $event Event.
+	 * @return array
+	 */
+	public static function public_payload( $event ) {
+		$settings    = CalPlugin_Plugin::settings();
+		$button_text = $event['button_text'] ? $event['button_text'] : $settings['button_text'];
+		$description = wp_kses_post( wpautop( $event['description'] ) );
+
+		return array(
+			'id'            => (int) $event['id'],
+			'occurrenceId'  => isset( $event['occurrence_id'] ) ? $event['occurrence_id'] : (string) $event['id'],
+			'title'         => $event['title'],
+			'description'   => $description,
+			'excerpt'       => wp_trim_words( wp_strip_all_tags( $event['description'] ), 28 ),
+			'start'         => $event['start'],
+			'end'           => $event['end'],
+			'startUtc'      => self::to_utc( $event['start'] ),
+			'endUtc'        => self::to_utc( $event['end'] ? $event['end'] : $event['start'] ),
+			'allDay'        => (bool) $event['all_day'],
+			'location'      => $event['location'],
+			'locationUrl'   => $event['location_url'],
+			'link'          => $event['link'],
+			'buttonText'    => $button_text,
+			'color'         => $event['color'],
+			'host'          => $event['host'],
+			'tags'          => $event['tags'],
+			'type'          => $event['type'],
+			'image'         => $event['image'],
+			'thumb'         => $event['thumb'],
+			'icsUrl'        => self::ics_url( $event['id'], $event['start'] ),
+		);
+	}
+
+	/**
+	 * Convert a site-local datetime to UTC ISO-8601.
+	 *
+	 * @param string $local Local datetime.
+	 * @return string
+	 */
+	public static function to_utc( $local ) {
+		if ( ! $local ) {
+			return '';
+		}
+		try {
+			$dt = new DateTimeImmutable( $local, wp_timezone() );
+			return $dt->setTimezone( new DateTimeZone( 'UTC' ) )->format( 'Y-m-d\TH:i:s\Z' );
+		} catch ( Exception $e ) {
+			return '';
+		}
+	}
+
+	/**
+	 * ICS download URL for one occurrence.
+	 *
+	 * @param int    $event_id Event ID.
+	 * @param string $start Occurrence start.
+	 * @return string
+	 */
+	public static function ics_url( $event_id, $start ) {
+		return add_query_arg(
+			array(
+				'calplugin_ics' => (int) $event_id,
+				'start'         => $start,
+			),
+			home_url( '/' )
+		);
+	}
+
+	/**
+	 * Save an event from sanitized input.
+	 *
+	 * @param array $input Input.
+	 * @param int   $post_id Existing ID or 0.
+	 * @return int|WP_Error
+	 */
+	public static function save_event( $input, $post_id = 0 ) {
+		$title = isset( $input['title'] ) ? sanitize_text_field( $input['title'] ) : '';
+		if ( '' === $title ) {
+			return new WP_Error( 'calplugin_title', __( 'Enter an event title.', 'calplugin' ) );
+		}
+
+		$start_date = isset( $input['start_date'] ) ? sanitize_text_field( $input['start_date'] ) : '';
+		$end_date   = isset( $input['end_date'] ) ? sanitize_text_field( $input['end_date'] ) : '';
+		$start_time = isset( $input['start_time'] ) ? sanitize_text_field( $input['start_time'] ) : '';
+		$end_time   = isset( $input['end_time'] ) ? sanitize_text_field( $input['end_time'] ) : '';
+		$all_day    = ! empty( $input['all_day'] );
+
+		if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $start_date ) ) {
+			return new WP_Error( 'calplugin_start', __( 'Choose a start date.', 'calplugin' ) );
+		}
+		if ( '' === $end_date || ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $end_date ) ) {
+			$end_date = $start_date;
+		}
+
+		if ( $all_day ) {
+			$start = $start_date . ' 00:00:00';
+			$end   = $end_date . ' 23:59:59';
+		} else {
+			if ( ! preg_match( '/^\d{2}:\d{2}$/', $start_time ) ) {
+				$start_time = '09:00';
+			}
+			if ( ! preg_match( '/^\d{2}:\d{2}$/', $end_time ) ) {
+				$end_time = '10:00';
+			}
+			$start = $start_date . ' ' . $start_time . ':00';
+			$end   = $end_date . ' ' . $end_time . ':00';
+		}
+
+		if ( strtotime( $end ) < strtotime( $start ) ) {
+			return new WP_Error( 'calplugin_end', __( 'The end must be after the start.', 'calplugin' ) );
+		}
+
+		$status = ( isset( $input['status'] ) && 'draft' === $input['status'] ) ? 'draft' : 'publish';
+		$postarr = array(
+			'post_type'    => self::POST_TYPE,
+			'post_title'   => $title,
+			'post_content' => isset( $input['description'] ) ? wp_kses_post( $input['description'] ) : '',
+			'post_status'  => $status,
+		);
+
+		if ( $post_id ) {
+			$existing = get_post( $post_id );
+			if ( ! $existing || self::POST_TYPE !== $existing->post_type ) {
+				return new WP_Error( 'calplugin_missing', __( 'That event could not be found.', 'calplugin' ) );
+			}
+			$postarr['ID'] = $post_id;
+			$result        = wp_update_post( $postarr, true );
+		} else {
+			$result = wp_insert_post( $postarr, true );
+		}
+
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+
+		$post_id = (int) $result;
+		$repeat  = isset( $input['repeat'] ) ? sanitize_key( $input['repeat'] ) : 'none';
+		if ( ! in_array( $repeat, array( 'none', 'daily', 'weekly', 'monthly' ), true ) ) {
+			$repeat = 'none';
+		}
+		$repeat_until = isset( $input['repeat_until'] ) ? sanitize_text_field( $input['repeat_until'] ) : '';
+		if ( $repeat_until && ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $repeat_until ) ) {
+			$repeat_until = '';
+		}
+
+		$meta = array(
+			'start'        => $start,
+			'end'          => $end,
+			'all_day'      => $all_day ? 1 : 0,
+			'location'     => isset( $input['location'] ) ? sanitize_text_field( $input['location'] ) : '',
+			'location_url' => isset( $input['location_url'] ) ? esc_url_raw( $input['location_url'] ) : '',
+			'link'         => isset( $input['link'] ) ? esc_url_raw( $input['link'] ) : '',
+			'button_text'  => isset( $input['button_text'] ) ? sanitize_text_field( $input['button_text'] ) : '',
+			'color'        => ( ! empty( $input['custom_color'] ) && isset( $input['color'] ) ) ? CalPlugin_Plugin::sanitize_color( $input['color'], '' ) : '',
+			'host'         => isset( $input['host'] ) ? sanitize_text_field( $input['host'] ) : '',
+			'tags'         => isset( $input['tags'] ) ? sanitize_text_field( $input['tags'] ) : '',
+			'repeat'       => $repeat,
+			'repeat_until' => $repeat_until,
+		);
+
+		foreach ( $meta as $key => $value ) {
+			update_post_meta( $post_id, '_calplugin_' . $key, $value );
+		}
+
+		$type_id = isset( $input['type_id'] ) ? (int) $input['type_id'] : 0;
+		if ( $type_id ) {
+			wp_set_object_terms( $post_id, array( $type_id ), self::TAXONOMY, false );
+		} else {
+			wp_set_object_terms( $post_id, array(), self::TAXONOMY, false );
+		}
+
+		$image_id = isset( $input['image_id'] ) ? (int) $input['image_id'] : 0;
+		if ( $image_id && wp_attachment_is_image( $image_id ) ) {
+			set_post_thumbnail( $post_id, $image_id );
+		} else {
+			delete_post_thumbnail( $post_id );
+		}
+
+		return $post_id;
+	}
+
+	/**
+	 * Duplicate an event as a draft copy.
+	 *
+	 * @param int $post_id Source ID.
+	 * @return int|WP_Error
+	 */
+	public static function duplicate_event( $post_id ) {
+		$event = self::get_event( $post_id );
+		if ( ! $event ) {
+			return new WP_Error( 'calplugin_missing', __( 'That event could not be found.', 'calplugin' ) );
+		}
+
+		$new_id = wp_insert_post(
+			array(
+				'post_type'    => self::POST_TYPE,
+				'post_title'   => $event['title'] . ' ' . __( '(copy)', 'calplugin' ),
+				'post_content' => $event['description'],
+				'post_status'  => 'draft',
+			),
+			true
+		);
+		if ( is_wp_error( $new_id ) ) {
+			return $new_id;
+		}
+
+		foreach ( self::meta_keys() as $key ) {
+			update_post_meta( $new_id, '_calplugin_' . $key, self::get_meta( $post_id, $key, '' ) );
+		}
+		if ( $event['type'] ) {
+			wp_set_object_terms( $new_id, array( (int) $event['type']['id'] ), self::TAXONOMY, false );
+		}
+		if ( $event['image_id'] ) {
+			set_post_thumbnail( $new_id, $event['image_id'] );
+		}
+		return (int) $new_id;
+	}
+
+	/**
+	 * Build an ICS document for one occurrence.
+	 *
+	 * @param int    $event_id Event ID.
+	 * @param string $start Optional occurrence start.
+	 * @return string|WP_Error
+	 */
+	public static function build_ics( $event_id, $start = '' ) {
+		$event = self::get_event( $event_id );
+		if ( ! $event || 'publish' !== $event['status'] ) {
+			return new WP_Error( 'calplugin_missing', __( 'That event could not be found.', 'calplugin' ) );
+		}
+
+		$occ_start = $event['start'];
+		$occ_end   = $event['end'];
+		if ( $start ) {
+			$start = sanitize_text_field( rawurldecode( $start ) );
+			$range_start = strtotime( $start ) - DAY_IN_SECONDS;
+			$range_end   = strtotime( $start ) + DAY_IN_SECONDS;
+			foreach ( self::expand_event( $event, $range_start, $range_end ) as $occurrence ) {
+				if ( $occurrence['start'] === $start || substr( $occurrence['start'], 0, 16 ) === substr( $start, 0, 16 ) ) {
+					$occ_start = $occurrence['start'];
+					$occ_end   = $occurrence['end'];
+					break;
+				}
+			}
+		}
+
+		$stamp = gmdate( 'Ymd\THis\Z' );
+		$uid   = 'calplugin-' . $event_id . '-' . preg_replace( '/[^0-9]/', '', $occ_start ) . '@' . wp_parse_url( home_url(), PHP_URL_HOST );
+		$lines = array(
+			'BEGIN:VCALENDAR',
+			'VERSION:2.0',
+			'PRODID:-//CalPlugin//Event Calendar//EN',
+			'CALSCALE:GREGORIAN',
+			'METHOD:PUBLISH',
+			'BEGIN:VEVENT',
+			'UID:' . $uid,
+			'DTSTAMP:' . $stamp,
+		);
+
+		if ( $event['all_day'] ) {
+			$lines[] = 'DTSTART;VALUE=DATE:' . gmdate( 'Ymd', strtotime( $occ_start ) );
+			$end_day = strtotime( $occ_end . ' +1 day' );
+			$lines[] = 'DTEND;VALUE=DATE:' . gmdate( 'Ymd', strtotime( substr( $occ_end, 0, 10 ) . ' +1 day' ) );
+			unset( $end_day );
+		} else {
+			$lines[] = 'DTSTART:' . self::ics_datetime( $occ_start );
+			$lines[] = 'DTEND:' . self::ics_datetime( $occ_end ? $occ_end : $occ_start );
+		}
+
+		$lines[] = 'SUMMARY:' . self::ics_escape( $event['title'] );
+		if ( $event['description'] ) {
+			$lines[] = 'DESCRIPTION:' . self::ics_escape( wp_strip_all_tags( $event['description'] ) );
+		}
+		if ( $event['location'] ) {
+			$lines[] = 'LOCATION:' . self::ics_escape( $event['location'] );
+		}
+		if ( $event['link'] ) {
+			$lines[] = 'URL:' . self::ics_escape( $event['link'] );
+		}
+		$lines[] = 'END:VEVENT';
+		$lines[] = 'END:VCALENDAR';
+
+		return implode( "\r\n", $lines ) . "\r\n";
+	}
+
+	/**
+	 * Format a local datetime as UTC for ICS.
+	 *
+	 * @param string $local Local datetime.
+	 * @return string
+	 */
+	private static function ics_datetime( $local ) {
+		try {
+			$dt = new DateTimeImmutable( $local, wp_timezone() );
+			return $dt->setTimezone( new DateTimeZone( 'UTC' ) )->format( 'Ymd\THis\Z' );
+		} catch ( Exception $e ) {
+			return gmdate( 'Ymd\THis\Z' );
+		}
+	}
+
+	/**
+	 * Escape ICS text.
+	 *
+	 * @param string $text Text.
+	 * @return string
+	 */
+	private static function ics_escape( $text ) {
+		$text = str_replace( array( '\\', ';', ',', "\n", "\r" ), array( '\\\\', '\;', '\,', '\n', '' ), $text );
+		return $text;
+	}
+
+	/**
+	 * Create sample types and events once.
+	 */
+	public static function maybe_seed() {
+		if ( get_option( 'calplugin_seeded' ) ) {
+			return;
+		}
+
+		$existing = get_posts(
+			array(
+				'post_type'      => self::POST_TYPE,
+				'post_status'    => 'any',
+				'posts_per_page' => 1,
+				'fields'         => 'ids',
+			)
+		);
+		if ( $existing ) {
+			update_option( 'calplugin_seeded', 1 );
+			return;
+		}
+
+		$types = array(
+			'Workshop' => '#0f6e6b',
+			'Concert'  => '#b45309',
+			'Class'    => '#1d4ed8',
+			'Meetup'   => '#7c3aed',
+			'Festival' => '#be123c',
+		);
+		$type_ids = array();
+		foreach ( $types as $name => $color ) {
+			$created = wp_insert_term( $name, self::TAXONOMY );
+			if ( is_wp_error( $created ) ) {
+				$term = get_term_by( 'name', $name, self::TAXONOMY );
+				$term_id = $term ? (int) $term->term_id : 0;
+			} else {
+				$term_id = (int) $created['term_id'];
+			}
+			if ( $term_id ) {
+				update_term_meta( $term_id, 'calplugin_color', $color );
+				$type_ids[ $name ] = $term_id;
+			}
+		}
+
+		$today = current_time( 'Y-m-d' );
+		$day   = static function ( $offset ) use ( $today ) {
+			$date = date_create_immutable( $today, wp_timezone() );
+			if ( ! $date ) {
+				return $today;
+			}
+			return $date->modify( ( $offset >= 0 ? '+' : '' ) . (int) $offset . ' days' )->format( 'Y-m-d' );
+		};
+		$samples = array(
+			array(
+				'title'       => 'Morning studio class',
+				'description' => 'A small-group session covering the week’s practice. Bring a notebook; materials are provided.',
+				'start_date'  => $today,
+				'end_date'    => $today,
+				'start_time'  => '09:30',
+				'end_time'    => '10:30',
+				'location'    => 'Studio 2, 18 Market Street',
+				'host'        => 'CalPlugin Studio',
+				'tags'        => 'beginner, studio',
+				'type'        => 'Class',
+				'link'        => 'https://example.com/register',
+				'button_text' => 'Register',
+				'repeat'      => 'weekly',
+				'repeat_until'=> $day( 56 ),
+			),
+			array(
+				'title'       => 'Neighborhood meetup',
+				'description' => 'An informal evening for neighbors to share plans for the new year. Doors open fifteen minutes early.',
+				'start_date'  => $day( 1 ),
+				'end_date'    => $day( 1 ),
+				'start_time'  => '18:30',
+				'end_time'    => '20:30',
+				'location'    => 'Community hall, 4 River Road',
+				'host'        => 'River Road Association',
+				'tags'        => 'community',
+				'type'        => 'Meetup',
+				'link'        => 'https://example.com/meetup',
+				'button_text' => 'Join',
+			),
+			array(
+				'title'       => 'Winter lights concert',
+				'description' => 'An evening program of seasonal music. Seating is unreserved.',
+				'start_date'  => $day( 4 ),
+				'end_date'    => $day( 4 ),
+				'start_time'  => '19:00',
+				'end_time'    => '21:00',
+				'location'    => 'Assembly Rooms, 12 King Street',
+				'host'        => 'City Ensemble',
+				'tags'        => 'music, evening',
+				'type'        => 'Concert',
+				'link'        => 'https://example.com/tickets',
+				'button_text' => 'Get tickets',
+			),
+			array(
+				'title'       => 'Weekend poster workshop',
+				'description' => 'Learn a simple print process and leave with a finished poster. All levels are welcome.',
+				'start_date'  => $day( 6 ),
+				'end_date'    => $day( 6 ),
+				'start_time'  => '11:00',
+				'end_time'    => '15:00',
+				'location'    => 'Print room, 9 Chapel Lane',
+				'host'        => 'Chapel Lane Press',
+				'tags'        => 'workshop, print',
+				'type'        => 'Workshop',
+				'link'        => 'https://example.com/workshop',
+				'button_text' => 'Book a place',
+			),
+			array(
+				'title'       => 'Open studios weekend',
+				'description' => 'Artists open their studios across the quarter. Drop in at any time during the weekend.',
+				'start_date'  => $day( 10 ),
+				'end_date'    => $day( 11 ),
+				'all_day'     => 1,
+				'location'    => 'Arts Quarter',
+				'host'        => 'Arts Quarter',
+				'tags'        => 'open studios',
+				'type'        => 'Festival',
+				'link'        => 'https://example.com/studios',
+				'button_text' => 'See the map',
+			),
+			array(
+				'title'       => 'Lunchtime talk: local history',
+				'description' => 'A short talk on the streets around the market, followed by questions.',
+				'start_date'  => $day( 13 ),
+				'end_date'    => $day( 13 ),
+				'start_time'  => '12:15',
+				'end_time'    => '13:00',
+				'location'    => 'Library gallery',
+				'host'        => 'City Library',
+				'tags'        => 'talk',
+				'type'        => 'Meetup',
+				'link'        => '',
+				'button_text' => '',
+			),
+			array(
+				'title'       => 'Evening choir rehearsal',
+				'description' => 'Open rehearsal for returning singers. New members can watch from the gallery.',
+				'start_date'  => $day( 3 ),
+				'end_date'    => $day( 3 ),
+				'start_time'  => '19:30',
+				'end_time'    => '21:00',
+				'location'    => 'St Anne’s Hall',
+				'host'        => 'City Choir',
+				'tags'        => 'music',
+				'type'        => 'Class',
+				'link'        => 'https://example.com/choir',
+				'button_text' => 'Find out more',
+			),
+			array(
+				'title'       => 'Year-end open house',
+				'description' => 'A look back at the season, with light refreshments.',
+				'start_date'  => $day( -8 ),
+				'end_date'    => $day( -8 ),
+				'start_time'  => '16:00',
+				'end_time'    => '18:00',
+				'location'    => 'Studio 2, 18 Market Street',
+				'host'        => 'CalPlugin Studio',
+				'tags'        => 'open house',
+				'type'        => 'Meetup',
+				'link'        => '',
+			),
+		);
+
+		foreach ( $samples as $sample ) {
+			$sample['type_id'] = isset( $type_ids[ $sample['type'] ] ) ? $type_ids[ $sample['type'] ] : 0;
+			$sample['status']  = 'publish';
+			$image_id          = self::create_placeholder_image( $sample['title'], isset( $types[ $sample['type'] ] ) ? $types[ $sample['type'] ] : '#0f6e6b' );
+			if ( $image_id ) {
+				$sample['image_id'] = $image_id;
+			}
+			self::save_event( $sample, 0 );
+		}
+
+		update_option( 'calplugin_seeded', 1 );
+	}
+
+	/**
+	 * Create a simple cover image for a sample event.
+	 *
+	 * @param string $title Event title.
+	 * @param string $color Hex color.
+	 * @return int Attachment ID or 0.
+	 */
+	public static function create_placeholder_image( $title, $color ) {
+		if ( ! function_exists( 'imagecreatetruecolor' ) ) {
+			return 0;
+		}
+
+		$width  = 960;
+		$height = 540;
+		$image  = imagecreatetruecolor( $width, $height );
+		if ( ! $image ) {
+			return 0;
+		}
+
+		$hex = ltrim( CalPlugin_Plugin::sanitize_color( $color ), '#' );
+		$r   = hexdec( substr( $hex, 0, 2 ) );
+		$g   = hexdec( substr( $hex, 2, 2 ) );
+		$b   = hexdec( substr( $hex, 4, 2 ) );
+		$bg  = imagecolorallocate( $image, $r, $g, $b );
+		$fg  = imagecolorallocate( $image, 255, 255, 255 );
+		imagefilledrectangle( $image, 0, 0, $width, $height, $bg );
+
+		$label = strtoupper( wp_html_excerpt( $title, 22, '' ) );
+		$font  = 5;
+		$scale = 3;
+		$tw    = imagefontwidth( $font ) * strlen( $label );
+		$th    = imagefontheight( $font );
+		$stamp = imagecreatetruecolor( max( 1, $tw ), max( 1, $th ) );
+		$stamp_bg = imagecolorallocate( $stamp, $r, $g, $b );
+		imagefilledrectangle( $stamp, 0, 0, $tw, $th, $stamp_bg );
+		imagestring( $stamp, $font, 0, 0, $label, $fg );
+		$dest_w = $tw * $scale;
+		$dest_h = $th * $scale;
+		imagecopyresized(
+			$image,
+			$stamp,
+			(int) ( ( $width - $dest_w ) / 2 ),
+			(int) ( ( $height - $dest_h ) / 2 ),
+			0,
+			0,
+			$dest_w,
+			$dest_h,
+			$tw,
+			$th
+		);
+		imagedestroy( $stamp );
+
+		$upload = wp_upload_dir();
+		if ( ! empty( $upload['error'] ) ) {
+			imagedestroy( $image );
+			return 0;
+		}
+
+		$filename = 'calplugin-' . sanitize_title( $title ) . '-' . wp_generate_password( 6, false ) . '.png';
+		$path     = trailingslashit( $upload['path'] ) . $filename;
+		imagepng( $image, $path );
+		imagedestroy( $image );
+
+		$filetype   = wp_check_filetype( $filename, null );
+		$attachment = array(
+			'post_mime_type' => $filetype['type'],
+			'post_title'     => $title,
+			'post_content'   => '',
+			'post_status'    => 'inherit',
+		);
+		$attach_id = wp_insert_attachment( $attachment, $path );
+		if ( ! $attach_id || is_wp_error( $attach_id ) ) {
+			return 0;
+		}
+
+		require_once ABSPATH . 'wp-admin/includes/image.php';
+		$metadata = wp_generate_attachment_metadata( $attach_id, $path );
+		wp_update_attachment_metadata( $attach_id, $metadata );
+
+		return (int) $attach_id;
+	}
+}

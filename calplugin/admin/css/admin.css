@@ -1,0 +1,90 @@
+.calplugin-admin .calplugin-search {
+	margin: 12px 0;
+}
+
+.calplugin-admin .calplugin-swatch {
+	display: inline-block;
+	width: 10px;
+	height: 10px;
+	border-radius: 999px;
+	margin-right: 6px;
+	vertical-align: middle;
+}
+
+.calplugin-admin .calplugin-actions a {
+	white-space: nowrap;
+}
+
+.calplugin-admin .calplugin-grid {
+	display: grid;
+	grid-template-columns: minmax(0, 1.6fr) minmax(260px, 0.8fr);
+	gap: 20px;
+	margin-top: 16px;
+}
+
+.calplugin-admin .calplugin-main,
+.calplugin-admin .calplugin-side {
+	background: #fff;
+	border: 1px solid #dcdcde;
+	border-radius: 8px;
+	padding: 16px 18px;
+}
+
+.calplugin-admin .calplugin-form label {
+	display: block;
+	margin: 0 0 14px;
+}
+
+.calplugin-admin .calplugin-form label span,
+.calplugin-admin .calplugin-image > span {
+	display: block;
+	font-weight: 600;
+	margin-bottom: 4px;
+}
+
+.calplugin-admin .calplugin-form input[type="text"],
+.calplugin-admin .calplugin-form input[type="url"],
+.calplugin-admin .calplugin-form input[type="date"],
+.calplugin-admin .calplugin-form input[type="time"],
+.calplugin-admin .calplugin-form input[type="search"],
+.calplugin-admin .calplugin-form select,
+.calplugin-admin .calplugin-form textarea {
+	width: 100%;
+	max-width: 100%;
+}
+
+.calplugin-admin .calplugin-row {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 12px;
+}
+
+.calplugin-admin .calplugin-check {
+	display: flex !important;
+	align-items: center;
+	gap: 8px;
+}
+
+.calplugin-admin .calplugin-check span {
+	margin: 0 !important;
+	font-weight: 500 !important;
+}
+
+.calplugin-admin .calplugin-image img {
+	display: block;
+	max-width: 100%;
+	height: auto;
+	border-radius: 6px;
+	margin: 8px 0;
+}
+
+.calplugin-admin .calplugin-embed-list code {
+	font-size: 13px;
+}
+
+@media (max-width: 900px) {
+	.calplugin-admin .calplugin-grid,
+	.calplugin-admin .calplugin-row {
+		grid-template-columns: 1fr;
+	}
+}
