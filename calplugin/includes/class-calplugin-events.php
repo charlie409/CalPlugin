@@ -78,6 +78,9 @@ class CalPlugin_Events {
 			'repeat_until',
 			'lat',
 			'lon',
+			'address',
+			'timezone',
+			'video_url',
 		);
 	}
 
@@ -142,6 +145,9 @@ class CalPlugin_Events {
 			'end'          => (string) self::get_meta( $post_id, 'end' ),
 			'all_day'      => (bool) (int) self::get_meta( $post_id, 'all_day', 0 ),
 			'location'     => (string) self::get_meta( $post_id, 'location' ),
+			'address'      => (string) self::get_meta( $post_id, 'address' ),
+			'timezone'     => (string) self::get_meta( $post_id, 'timezone' ),
+			'video_url'    => (string) self::get_meta( $post_id, 'video_url' ),
 			'location_url' => (string) self::get_meta( $post_id, 'location_url' ),
 			'link'         => (string) self::get_meta( $post_id, 'link' ),
 			'button_text'  => (string) self::get_meta( $post_id, 'button_text' ),
@@ -281,6 +287,24 @@ class CalPlugin_Events {
 			}
 		);
 
+		if ( ! empty( $settings['show_past'] ) ) {
+			$limit = max( 1, (int) $settings['past_limit'] );
+			$past  = array();
+			$future = array();
+			foreach ( $out as $occurrence ) {
+				$end_ts = strtotime( $occurrence['end'] ? $occurrence['end'] : $occurrence['start'] );
+				if ( $end_ts < $now ) {
+					$past[] = $occurrence;
+				} else {
+					$future[] = $occurrence;
+				}
+			}
+			if ( count( $past ) > $limit ) {
+				$past = array_slice( $past, -$limit );
+			}
+			$out = array_merge( $past, $future );
+		}
+
 		return $out;
 	}
 
@@ -299,7 +323,7 @@ class CalPlugin_Events {
 			return array();
 		}
 		$duration = max( 0, $end_ts - $start_ts );
-		$repeat   = in_array( $event['repeat'], array( 'daily', 'weekly', 'monthly' ), true ) ? $event['repeat'] : 'none';
+		$repeat   = in_array( $event['repeat'], array( 'daily', 'weekly', 'monthly', 'yearly' ), true ) ? $event['repeat'] : 'none';
 
 		if ( 'none' === $repeat ) {
 			if ( $end_ts < $range_start || $start_ts > $range_end ) {
@@ -329,6 +353,8 @@ class CalPlugin_Events {
 				$cursor = strtotime( '+1 day', $cursor );
 			} elseif ( 'weekly' === $repeat ) {
 				$cursor = strtotime( '+1 week', $cursor );
+			} elseif ( 'yearly' === $repeat ) {
+				$cursor = strtotime( '+1 year', $cursor );
 			} else {
 				$cursor = strtotime( '+1 month', $cursor );
 			}
@@ -350,19 +376,31 @@ class CalPlugin_Events {
 		$settings    = CalPlugin_Plugin::settings();
 		$button_text = $event['button_text'] ? $event['button_text'] : $settings['button_text'];
 		$description = wp_kses_post( wpautop( $event['description'] ) );
+		$words       = ( isset( $settings['excerpt_length'] ) && 'brief' === $settings['excerpt_length'] ) ? 16 : 36;
+		$address     = isset( $event['address'] ) ? (string) $event['address'] : '';
+		$place       = $event['location'];
+		if ( $address && $place && false === stripos( $place, $address ) ) {
+			$place_full = $place . ', ' . $address;
+		} else {
+			$place_full = $address ? $address : $place;
+		}
 
 		return array(
 			'id'            => (int) $event['id'],
 			'occurrenceId'  => isset( $event['occurrence_id'] ) ? $event['occurrence_id'] : (string) $event['id'],
 			'title'         => $event['title'],
 			'description'   => $description,
-			'excerpt'       => wp_trim_words( wp_strip_all_tags( $event['description'] ), 28 ),
+			'excerpt'       => wp_trim_words( wp_strip_all_tags( $event['description'] ), $words ),
 			'start'         => $event['start'],
 			'end'           => $event['end'],
 			'startUtc'      => self::to_utc( $event['start'] ),
 			'endUtc'        => self::to_utc( $event['end'] ? $event['end'] : $event['start'] ),
 			'allDay'        => (bool) $event['all_day'],
 			'location'      => $event['location'],
+			'address'       => $address,
+			'place'         => $place_full,
+			'videoUrl'      => isset( $event['video_url'] ) ? $event['video_url'] : '',
+			'timezone'      => isset( $event['timezone'] ) ? $event['timezone'] : '',
 			'locationUrl'   => $event['location_url'],
 			'link'          => $event['link'],
 			'buttonText'    => $button_text,
@@ -482,7 +520,7 @@ class CalPlugin_Events {
 
 		$post_id = (int) $result;
 		$repeat  = isset( $input['repeat'] ) ? sanitize_key( $input['repeat'] ) : 'none';
-		if ( ! in_array( $repeat, array( 'none', 'daily', 'weekly', 'monthly' ), true ) ) {
+		if ( ! in_array( $repeat, array( 'none', 'daily', 'weekly', 'monthly', 'yearly' ), true ) ) {
 			$repeat = 'none';
 		}
 		$repeat_until = isset( $input['repeat_until'] ) ? sanitize_text_field( $input['repeat_until'] ) : '';
@@ -495,6 +533,9 @@ class CalPlugin_Events {
 			'end'          => $end,
 			'all_day'      => $all_day ? 1 : 0,
 			'location'     => isset( $input['location'] ) ? sanitize_text_field( $input['location'] ) : '',
+			'address'      => isset( $input['address'] ) ? sanitize_text_field( $input['address'] ) : '',
+			'timezone'     => isset( $input['timezone'] ) ? sanitize_text_field( $input['timezone'] ) : '',
+			'video_url'    => isset( $input['video_url'] ) ? esc_url_raw( $input['video_url'] ) : '',
 			'location_url' => isset( $input['location_url'] ) ? esc_url_raw( $input['location_url'] ) : '',
 			'link'         => isset( $input['link'] ) ? esc_url_raw( $input['link'] ) : '',
 			'button_text'  => isset( $input['button_text'] ) ? sanitize_text_field( $input['button_text'] ) : '',
@@ -840,7 +881,7 @@ class CalPlugin_Events {
 	 * Replace old solid-color sample covers with the bundled illustrations.
 	 */
 	public static function maybe_refresh_sample_images() {
-		if ( '3' === (string) get_option( 'calplugin_sample_art' ) ) {
+		if ( '5' === (string) get_option( 'calplugin_sample_art' ) ) {
 			return;
 		}
 		if ( ! get_option( 'calplugin_seeded' ) ) {
@@ -857,6 +898,12 @@ class CalPlugin_Events {
 			'Evening choir rehearsal',
 			'Year-end open house',
 			'Harbor lantern walk',
+			'Spring makers fair',
+			'Riverside sketch walk',
+			'Late night jazz',
+			'Family craft morning',
+			'Poetry open mic',
+			'Garden volunteer day',
 		);
 
 		foreach ( $titles as $title ) {
@@ -872,23 +919,21 @@ class CalPlugin_Events {
 			if ( ! $posts ) {
 				continue;
 			}
-			if ( get_post_thumbnail_id( (int) $posts[0] ) && '2' === (string) get_option( 'calplugin_sample_art' ) ) {
-				continue;
-			}
 			$image_id = self::attach_sample_image( $title );
 			if ( $image_id ) {
 				set_post_thumbnail( (int) $posts[0], $image_id );
 			}
 		}
 
-		update_option( 'calplugin_sample_art', 3 );
+		self::maybe_seed_more_samples();
+		update_option( 'calplugin_sample_art', 5 );
 	}
 
 	/**
 	 * Give bundled sample venues map coordinates so the popup can show a map.
 	 */
 	public static function maybe_sample_coordinates() {
-		if ( '1' === (string) get_option( 'calplugin_sample_geo' ) ) {
+		if ( '2' === (string) get_option( 'calplugin_sample_geo' ) ) {
 			return;
 		}
 		if ( ! get_option( 'calplugin_seeded' ) ) {
@@ -904,6 +949,25 @@ class CalPlugin_Events {
 			'Library gallery'                => array( 51.4584, -2.6045 ),
 			'Studio 2, 18 Market Street'     => array( 51.4533, -2.5926 ),
 			'Harbor steps'                   => array( 51.4476, -2.5991 ),
+			'Market hall'                    => array( 51.4540, -2.5935 ),
+			'Riverside path'                 => array( 51.4502, -2.6010 ),
+			'Jazz cellar'                    => array( 51.4555, -2.5902 ),
+			'Garden gate'                    => array( 51.4488, -2.6055 ),
+		);
+
+		$addresses = array(
+			'Community hall, 4 River Road'   => '4 River Road, Bristol BS1 4TR',
+			'St Anne’s Hall'                 => 'St Anne’s Hall, 22 Park Street, Bristol BS1 5JA',
+			'Assembly Rooms, 12 King Street' => '12 King Street, Bristol BS1 4EF',
+			'Print room, 9 Chapel Lane'      => '9 Chapel Lane, Bristol BS2 8AA',
+			'Arts Quarter'                   => 'Arts Quarter, Bristol BS1 6QH',
+			'Library gallery'                => 'Central Library, College Green, Bristol BS1 5TL',
+			'Studio 2, 18 Market Street'     => '18 Market Street, Bristol BS1 3JX',
+			'Harbor steps'                   => 'Harbor steps, Bristol BS1 4SB',
+			'Market hall'                    => 'Market hall, Bristol BS1 3XD',
+			'Riverside path'                 => 'Riverside path, Bristol BS1 5DB',
+			'Jazz cellar'                    => 'Jazz cellar, Bristol BS1 4RW',
+			'Garden gate'                    => 'Garden gate, Bristol BS8 1TH',
 		);
 
 		$posts = get_posts(
@@ -920,9 +984,72 @@ class CalPlugin_Events {
 				update_post_meta( (int) $post_id, '_calplugin_lat', (string) $places[ $location ][0] );
 				update_post_meta( (int) $post_id, '_calplugin_lon', (string) $places[ $location ][1] );
 			}
+			if ( isset( $addresses[ $location ] ) && '' === (string) self::get_meta( (int) $post_id, 'address' ) ) {
+				update_post_meta( (int) $post_id, '_calplugin_address', $addresses[ $location ] );
+			}
 		}
 
-		update_option( 'calplugin_sample_geo', '1' );
+		update_option( 'calplugin_sample_geo', '2' );
+	}
+
+	/**
+	 * Add extra sample events so list and grid pagination can be previewed.
+	 */
+	public static function maybe_seed_more_samples() {
+		if ( '1' === (string) get_option( 'calplugin_sample_more' ) ) {
+			return;
+		}
+		$today = current_time( 'Y-m-d' );
+		$day   = static function ( $offset ) use ( $today ) {
+			$date = date_create_immutable( $today, wp_timezone() );
+			return $date ? $date->modify( ( $offset >= 0 ? '+' : '' ) . (int) $offset . ' days' )->format( 'Y-m-d' ) : $today;
+		};
+		$extra = array(
+			array( 'Spring makers fair', 'Market hall', 'Festival', 15, '10:00', '16:00', 'spring-makers-fair' ),
+			array( 'Riverside sketch walk', 'Riverside path', 'Workshop', 17, '14:00', '16:00', 'riverside-sketch-walk' ),
+			array( 'Late night jazz', 'Jazz cellar', 'Concert', 18, '21:00', '23:00', 'late-night-jazz' ),
+			array( 'Family craft morning', 'Studio 2, 18 Market Street', 'Class', 20, '10:00', '12:00', 'family-craft-morning' ),
+			array( 'Poetry open mic', 'Library gallery', 'Meetup', 22, '19:00', '21:00', 'poetry-open-mic' ),
+			array( 'Garden volunteer day', 'Garden gate', 'Meetup', 24, '09:00', '13:00', 'garden-volunteer-day' ),
+			array( 'Harbor lantern walk', 'Harbor steps', 'Festival', 8, '18:00', '20:00', 'harbor-lantern-walk' ),
+		);
+		foreach ( $extra as $row ) {
+			$existing = get_posts(
+				array(
+					'post_type'      => self::POST_TYPE,
+					'post_status'    => 'any',
+					'title'          => $row[0],
+					'posts_per_page' => 1,
+					'fields'         => 'ids',
+				)
+			);
+			if ( $existing ) {
+				continue;
+			}
+			$term = get_term_by( 'name', $row[2], self::TAXONOMY );
+			$input = array(
+				'title'       => $row[0],
+				'description' => 'A sample event for the public calendar. Visitors can open it to see the time, place, and full description.',
+				'start_date'  => $day( $row[3] ),
+				'end_date'    => $day( $row[3] ),
+				'start_time'  => $row[4],
+				'end_time'    => $row[5],
+				'location'    => $row[1],
+				'host'        => 'CalPlugin Studio',
+				'tags'        => 'sample',
+				'type_id'     => $term ? (int) $term->term_id : 0,
+				'status'      => 'publish',
+				'link'        => 'https://example.com/events',
+				'button_text' => 'Find out more',
+			);
+			$image_id = self::attach_sample_image( $row[0] );
+			if ( $image_id ) {
+				$input['image_id'] = $image_id;
+			}
+			self::save_event( $input, 0 );
+		}
+		update_option( 'calplugin_sample_more', '1' );
+		delete_option( 'calplugin_sample_geo' );
 	}
 
 	/**
@@ -979,7 +1106,13 @@ class CalPlugin_Events {
 	 */
 	public static function attach_sample_image( $title ) {
 		$slug = sanitize_title( $title );
-		$src  = CALPLUGIN_DIR . 'assets/samples/' . $slug . '.png';
+		$src  = CALPLUGIN_DIR . 'assets/samples/' . $slug . '.jpg';
+		if ( ! file_exists( $src ) ) {
+			$src = CALPLUGIN_DIR . 'assets/samples/' . $slug . '.png';
+		}
+		if ( ! file_exists( $src ) ) {
+			$src = CALPLUGIN_DIR . 'assets/samples/default-cover.jpg';
+		}
 		if ( ! file_exists( $src ) ) {
 			$src = CALPLUGIN_DIR . 'assets/samples/default-cover.png';
 		}
@@ -992,7 +1125,8 @@ class CalPlugin_Events {
 			return 0;
 		}
 
-		$filename = 'calplugin-sample-' . $slug . '.png';
+		$ext      = strtolower( pathinfo( $src, PATHINFO_EXTENSION ) );
+		$filename = 'calplugin-sample-' . $slug . '-photo.' . ( $ext ? $ext : 'jpg' );
 		$path     = trailingslashit( $upload['path'] ) . $filename;
 		if ( ! copy( $src, $path ) ) {
 			return 0;

@@ -1,6 +1,6 @@
 # CalPlugin Event Calendar
 
-A self-contained WordPress plugin for publishing events. Visitors can browse month, week, list, and grid views, filter the schedule, and open an event for the time, place, description, and a registration link.
+A self-contained WordPress plugin for publishing events. Visitors can browse month, week, day, list, grid, masonry, carousel, and slider layouts, filter the schedule, and open an event for the time, place, address, map, description, and a registration link. Owners can import events from CSV, an ICS file, or a public calendar URL, and can add a Google Maps key or fall back to OpenStreetMap.
 
 ## Install
 
@@ -17,6 +17,10 @@ The uploadable plugin is `dist/calplugin.zip`.
 [calplugin view="week"]
 [calplugin view="list"]
 [calplugin view="grid"]
+[calplugin view="day"]
+[calplugin view="masonry"]
+[calplugin view="carousel"]
+[calplugin view="slider"]
 ```
 
 Activation adds sample events so the calendar is visible immediately. Display options are under **Event Calendar → Settings**.

@@ -43,3 +43,4 @@ delete_option( 'calplugin_public_defaults' );
 delete_option( 'calplugin_sample_art' );
 delete_option( 'calplugin_sample_geo' );
 delete_option( 'calplugin_sample_copy' );
+delete_option( 'calplugin_sample_more' );

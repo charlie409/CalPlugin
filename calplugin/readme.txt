@@ -4,11 +4,11 @@ Tags: calendar, events, event calendar, agenda
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.0.3
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Publish upcoming events in month, week, list, and grid views, with filters and an event details popup.
+Publish upcoming events in month, week, day, list, grid, masonry, carousel, and slider layouts, with filters and an event details popup.
 
 == Description ==
 
@@ -16,12 +16,12 @@ CalPlugin Event Calendar lets a site owner create events in WordPress and show t
 
 Visitors can:
 
-* Browse a month grid, a week timetable, a chronological list, or a card grid
-* Search and filter by date, event type, location, and host
-* Open an event to see the time, place, description, and a ticket or registration link
+* Browse month, week, day, list, grid, masonry, carousel, and slider layouts
+* Search and filter by date, event type, venue, host, and tags
+* Open an event to see the time, venue, full address, map, description, and a ticket or registration link
 * Add an event to their own calendar or share the page
 
-Site owners can set the title, date and time, all-day flag, location, description, image, category and color, and link for each event. Display options live under Event Calendar → Settings.
+Site owners can set the title, date and time, all-day flag, time zone, venue, address, description, image, video, category and color, and link for each event. They can import a CSV file, an ICS file, or a public Google Calendar or ICS URL. Display options live under Event Calendar → Settings, including layout counts, event elements, theme, popup contents, and carousel or slider controls. A Google Maps key shows Google Maps in the popup; otherwise the popup uses OpenStreetMap.
 
 == Installation ==
 
@@ -43,6 +43,10 @@ Site owners can set the title, date and time, all-day flag, location, descriptio
 No. Events are stored in WordPress.
 
 == Changelog ==
+
+= 1.1.0 =
+* Public layouts follow the same visitor patterns as a full event calendar: start and end times on month events, overlay carousel arrows, an overlapping slider date, a day title such as 30 December 2026, and a current-time label in the time gutter.
+* Owners can group events, set separate page counts, choose event and popup elements, import CSV or calendar files and URLs, and add a Google Maps key.
 
 = 1.0.3 =
 * The public calendar shows one owner-chosen layout. Owners can turn the view switcher, search, and extra filters on, change colors and event elements, and choose carousel, slider, or day layouts.

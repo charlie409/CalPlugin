@@ -3,7 +3,7 @@
  * Plugin Name: CalPlugin Event Calendar
  * Plugin URI: https://github.com/charlie409/CalPlugin
  * Description: An event calendar for WordPress with month, week, day, list, grid, masonry, carousel, and slider layouts.
- * Version: 1.0.3
+ * Version: 1.1.0
  * Author: Charlie
  * License: GPL-2.0-or-later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -18,13 +18,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'CALPLUGIN_VERSION', '1.0.3' );
+define( 'CALPLUGIN_VERSION', '1.1.0' );
 define( 'CALPLUGIN_FILE', __FILE__ );
 define( 'CALPLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'CALPLUGIN_URL', plugin_dir_url( __FILE__ ) );
 define( 'CALPLUGIN_BASENAME', plugin_basename( __FILE__ ) );
 
 require_once CALPLUGIN_DIR . 'includes/class-calplugin-events.php';
+require_once CALPLUGIN_DIR . 'includes/class-calplugin-import.php';
 require_once CALPLUGIN_DIR . 'includes/class-calplugin-admin.php';
 require_once CALPLUGIN_DIR . 'includes/class-calplugin-frontend.php';
 require_once CALPLUGIN_DIR . 'includes/class-calplugin-plugin.php';

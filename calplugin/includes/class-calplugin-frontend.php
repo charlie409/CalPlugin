@@ -142,6 +142,9 @@ class CalPlugin_Frontend {
 		if ( ! empty( $settings['custom_css'] ) ) {
 			echo '<style id="calplugin-custom-css">' . wp_strip_all_tags( $settings['custom_css'] ) . '</style>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		}
+		if ( ! empty( $settings['custom_js'] ) ) {
+			echo '<script id="calplugin-custom-js">' . wp_strip_all_tags( $settings['custom_js'] ) . '</script>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		}
 
 		if ( ! empty( $settings['enable_schema'] ) ) {
 			echo self::schema_script(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
@@ -164,6 +167,53 @@ class CalPlugin_Frontend {
 			'view'        => $view,
 			'title'       => $title,
 			'showTitle'   => ! empty( $settings['show_title'] ),
+			'caption'     => $settings['widget_caption'],
+			'groupBy'     => $settings['group_by'],
+			'width'       => (int) $settings['calendar_width'],
+			'theme'       => $settings['theme_preset'],
+			'titleAlign'  => $settings['title_align'],
+			'mapsKey'     => $settings['maps_api_key'],
+			'clickAction' => $settings['click_action'],
+			'directLink'  => ! empty( $settings['direct_linking'] ),
+			'showPrint'   => ! empty( $settings['show_print'] ),
+			'showTags'    => ! empty( $settings['show_tags'] ),
+			'showDate'    => ! empty( $settings['show_date'] ),
+			'showWeekday' => ! empty( $settings['show_weekday'] ),
+			'showButton'  => ! empty( $settings['show_button'] ),
+			'descriptionMode' => $settings['description_mode'],
+			'filtersStyle'=> $settings['filters_style'],
+			'filterTags'  => ! empty( $settings['filter_tags'] ),
+			'perPageMobile' => (int) $settings['events_per_page_mobile'],
+			'rowsPerPage' => (int) $settings['rows_per_page'],
+			'rowsPerPageMobile' => (int) $settings['rows_per_page_mobile'],
+			'masonryPerPage' => (int) $settings['masonry_per_page'],
+			'masonryPerPageMobile' => (int) $settings['masonry_per_page_mobile'],
+			'carouselRows' => (int) $settings['carousel_rows'],
+			'carouselRowsMobile' => (int) $settings['carousel_rows_mobile'],
+			'carouselSpacing' => (int) $settings['carousel_spacing'],
+			'carouselArrows' => ! empty( $settings['carousel_arrows'] ),
+			'carouselPagination' => ! empty( $settings['carousel_pagination'] ),
+			'carouselSwipe' => ! empty( $settings['carousel_swipe'] ),
+			'carouselAutoplay' => ! empty( $settings['carousel_autoplay'] ),
+			'sliderCount' => (int) $settings['slider_count'],
+			'sliderArrows' => ! empty( $settings['slider_arrows'] ),
+			'sliderSwipe' => ! empty( $settings['slider_swipe'] ),
+			'sliderPagination' => $settings['slider_pagination'],
+			'sliderDuration' => (int) $settings['slider_duration'],
+			'sliderAutoplay' => ! empty( $settings['slider_autoplay'] ),
+			'sliderControls' => $settings['slider_controls'],
+			'popupType' => ! empty( $settings['popup_type'] ),
+			'popupButton' => ! empty( $settings['popup_button'] ),
+			'popupImage' => ! empty( $settings['popup_image'] ),
+			'popupTags' => ! empty( $settings['popup_tags'] ),
+			'popupDescription' => ! empty( $settings['popup_description'] ),
+			'popupWhen' => ! empty( $settings['popup_when'] ),
+			'popupVenue' => ! empty( $settings['popup_venue'] ),
+			'popupMap' => ! empty( $settings['popup_map'] ),
+			'popupHost' => ! empty( $settings['popup_host'] ),
+			'popupShare' => ! empty( $settings['popup_share'] ),
+			'showHost' => ! empty( $settings['show_host'] ),
+			'customJs' => $settings['custom_js'],
 			'accent'      => $settings['accent_color'],
 			'weekStartsOn'=> (int) $settings['week_starts_on'],
 			'timeFormat'  => $settings['time_format'],
@@ -191,6 +241,7 @@ class CalPlugin_Frontend {
 			'geocodeUrl'  => esc_url_raw( rest_url( 'calplugin/v1/geocode' ) ),
 			'showPast'    => ! empty( $settings['show_past'] ),
 			'perPage'     => (int) $settings['events_per_page'],
+			'buttonText'  => $settings['button_text'],
 			'emptyMessage'=> $settings['empty_message'],
 			'addToCalendar' => ! empty( $settings['enable_add_to_cal'] ),
 			'share'       => ! empty( $settings['enable_share'] ),
@@ -243,6 +294,10 @@ class CalPlugin_Frontend {
 				'loading'     => __( 'Loading events…', 'calplugin' ),
 				'noEvents'    => $settings['empty_message'],
 				'print'       => __( 'Print', 'calplugin' ),
+				'filters'     => __( 'Filters', 'calplugin' ),
+				'tags'        => __( 'Tags', 'calplugin' ),
+				'previousEvents' => __( 'Previous Events', 'calplugin' ),
+				'nextEvents'  => __( 'Next Events', 'calplugin' ),
 			),
 		);
 	}
@@ -372,7 +427,7 @@ class CalPlugin_Frontend {
 	public static function rest_events( $request ) {
 		$settings = CalPlugin_Plugin::settings();
 		$args     = array(
-			'include_past' => ! empty( $settings['show_past'] ) || rest_sanitize_boolean( $request->get_param( 'include_past' ) ),
+			'include_past' => ! empty( $settings['show_past'] ),
 		);
 		$start = $request->get_param( 'start' );
 		$end   = $request->get_param( 'end' );
